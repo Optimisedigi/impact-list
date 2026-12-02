@@ -161,8 +161,8 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
           style={{ backgroundColor: cat.color }}
         />
         <CardHeader className="pb-0 md:pb-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1 min-w-0 flex-wrap">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_auto] md:gap-y-1">
+            <div className="col-start-1 row-start-1 flex items-center gap-1 min-w-0 flex-wrap">
               {dragListeners && (
                 <button
                   className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground -ml-1"
@@ -224,11 +224,54 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
                 </div>
               )}
             </div>
-            <div className="flex items-center shrink-0">
+            <div className="col-start-3 row-start-1 flex items-center shrink-0 md:col-start-2">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="-mr-1 h-7 w-7 shrink-0 text-muted-foreground md:hidden"
+                        title="Task actions"
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() => {
+                          if (isRunning(task.id)) {
+                            pauseTimer(task.id);
+                          } else {
+                            startTimer(task.id, task.title);
+                          }
+                        }}
+                      >
+                        {isRunning(task.id) ? <Pause className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}
+                        {isRunning(task.id) ? "Pause timer" : hasTimer(task.id) ? "Resume timer" : "Start timer"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href={`/tasks/${task.id}`}>
+                          <FileText className="mr-2 h-4 w-4" />
+                          Notes
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                        <LogHoursDialog task={task} variant="button" className="h-7 w-full justify-start px-0" />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={startConfirm}>
+                        <Check className="mr-2 h-4 w-4" />
+                        Mark as done
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={handleDismiss} disabled={isPending} className="text-destructive">
+                        <X className="mr-2 h-4 w-4" />
+                        Remove from focus
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-red-400"
+                className="hidden md:inline-flex h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-red-400"
                 onClick={handleDismiss}
                 disabled={isPending}
                 title="Remove from focus"
@@ -236,8 +279,7 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
                 <X className="h-3.5 w-3.5" />
               </Button>
             </div>
-          </div>
-          <CardTitle className="text-base leading-tight break-words">
+          <CardTitle className="col-span-3 row-start-2 text-base leading-tight break-words md:col-span-2">
             {editingTitle ? (
               <input
                 autoFocus
@@ -266,7 +308,7 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
             const isOverdueDeadline = days !== null && days < 0;
             const isUrgent = days !== null && days >= 0 && days <= 3;
             return editingDeadline ? (
-              <div className="flex items-center gap-1 mt-1">
+              <div className="col-start-2 row-start-1 flex items-center gap-1 md:col-start-1 md:col-span-2 md:row-start-3">
                 <CalendarClock className="h-3 w-3 text-muted-foreground" />
                 <input
                   type="date"
@@ -289,16 +331,21 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
             ) : (
               <button
                 type="button"
-                className={`flex items-center gap-1 text-xs mt-1 cursor-pointer hover:opacity-80 ${deadline ? isOverdueDeadline ? "text-red-400" : isUrgent ? "text-orange-400" : "text-muted-foreground" : "text-muted-foreground md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"}`}
+                className={`col-start-2 row-start-1 flex items-center gap-1 justify-self-end text-xs cursor-pointer md:col-start-1 md:col-span-2 md:row-start-3 md:justify-self-start hover:opacity-80 ${deadline ? isOverdueDeadline ? "text-red-400" : isUrgent ? "text-orange-400" : "text-muted-foreground" : "text-muted-foreground md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"}`}
                 onClick={() => setEditingDeadline(true)}
                 title={deadline ? "Click to edit deadline" : "Add due date"}
               >
                 <CalendarClock className="h-3 w-3" />
                 {deadline ? (
                   <>
-                    <span>{formatDateShort(deadline)}</span>
+                    {/* Mobile shows only the countdown so the meta row stays on one line. */}
+                    <span className={days !== null ? "hidden md:inline" : undefined} title={formatDateShort(deadline)}>{formatDateShort(deadline)}</span>
                     {days !== null && (
-                      <span>({days < 0 ? `${Math.abs(days)}d overdue` : `${days}d left`})</span>
+                      <span title={formatDateShort(deadline)}>
+                        <span className="hidden md:inline">(</span>
+                        {days < 0 ? `${Math.abs(days)}d overdue` : `${days}d left`}
+                        <span className="hidden md:inline">)</span>
+                      </span>
                     )}
                   </>
                 ) : (
@@ -307,6 +354,7 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
               </button>
             );
           })()}
+          </div>
         </CardHeader>
         <CardContent className="pt-0">
           {/* AI sequencing note: desktop only, hidden on mobile to keep cards compact. */}
@@ -344,13 +392,13 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between mt-2">
+            <div className={`${task.toComplete ? "flex" : "hidden md:flex"} items-center justify-between mt-2`}>
               {task.toComplete && (
                 <p className="text-xs text-foreground/80 truncate min-w-0 flex-1">
                   Next: {task.toComplete}
                 </p>
               )}
-              <div className="hidden group-hover:flex items-center gap-0.5 shrink-0 ml-auto md:flex md:opacity-0 md:group-hover:opacity-100">
+              <div className="hidden items-center gap-0.5 shrink-0 ml-auto md:flex md:opacity-0 md:group-hover:opacity-100">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -388,49 +436,6 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
                   <Check className="h-3 w-3" />
                 </Button>
               </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="ml-2 h-7 w-7 shrink-0 text-muted-foreground md:hidden"
-                    title="Task actions"
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => {
-                      if (isRunning(task.id)) {
-                        pauseTimer(task.id);
-                      } else {
-                        startTimer(task.id, task.title);
-                      }
-                    }}
-                  >
-                    {isRunning(task.id) ? <Pause className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}
-                    {isRunning(task.id) ? "Pause timer" : hasTimer(task.id) ? "Resume timer" : "Start timer"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href={`/tasks/${task.id}`}>
-                      <FileText className="mr-2 h-4 w-4" />
-                      Notes
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                    <LogHoursDialog task={task} variant="button" className="h-7 w-full justify-start px-0" />
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={startConfirm}>
-                    <Check className="mr-2 h-4 w-4" />
-                    Mark as done
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleDismiss} disabled={isPending} className="text-destructive">
-                    <X className="mr-2 h-4 w-4" />
-                    Remove from focus
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
             </div>
           )}
         </CardContent>

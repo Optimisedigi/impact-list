@@ -304,3 +304,16 @@ export const multitaskColumns = sqliteTable("multitask_columns", {
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
 });
+
+// Answers to external API writes, by Idempotency-Key, so a retried request
+// returns the first answer instead of applying twice. Pruned after 7 days.
+export const apiRequests = sqliteTable("api_requests", {
+  key: text("key").primaryKey(),
+  op: text("op").notNull(),
+  // 0 while the first attempt is still running; the HTTP status once answered.
+  status: integer("status").notNull().default(0),
+  body: text("body"),
+  createdAt: text("created_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});

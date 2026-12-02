@@ -36,6 +36,12 @@ src/
 - Public PWA assets live in `public/manifest.json` and `public/sw.js`; the root layout registers the service worker.
 - `*.sync-conflict-*`, `.next/`, local SQLite files, and lock/runtime artifacts are not stable project structure.
 
+## External tasks API (Astro voice calls)
+
+- `src/app/api/external/v1/tasks/` routes are thin; the logic is `src/server/external/tasks-api.ts`, which reuses the Focus board actions (`getTopTasksByLeverage`, `getThisWeekTasks`, `setFocusPosition`, `sendToFocus`, `dismissFromFocus`, `createTask`) so voice and the website order tasks the same way. Response shapes mirror astro-voice's `packages/protocol/src/impactTasks.ts`; change both together.
+- Auth is `Authorization: Bearer $IMPACT_TASKS_API_TOKEN` (separate from `CALENDAR_API_TOKEN`). Every write needs an `Idempotency-Key`, answered once from the `api_requests` table; `update`/`complete` check `expectedUpdatedAt` in the same `UPDATE` and answer 409 when stale.
+- Tests: `npx vitest run src/server/external` (in-memory libSQL, node environment). Setup, deploy and the Turso table: astro-voice `docs/IMPACT_LIST_TASKS.md`.
+
 ## Local commands from `package.json`
 
 ```bash
