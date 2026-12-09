@@ -15,6 +15,7 @@ import { quickLogHours } from "@/server/actions/time-entries";
 import { useTaskTimer } from "@/components/timer/task-timer-context";
 import { formatDateShort, daysLeft, todayLocalISO } from "@/lib/time-utils";
 import { LogHoursDialog } from "./log-hours-dialog";
+import { RankReasonPopover } from "./rank-reason-popover";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -31,13 +32,15 @@ import {
 import {
   SortableContext,
   useSortable,
-  horizontalListSortingStrategy,
+  rectSortingStrategy,
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useFocusDnd } from "./focus-dnd-provider";
 
-function SortableTaskCard({ task, index, isOverdue, positionCount, onMovePosition }: { task: Task; index: number; isOverdue?: boolean; positionCount?: number; onMovePosition?: (newIndex: number) => void }) {
+type CardVariant = "now" | "next";
+
+function SortableTaskCard({ task, index, isOverdue, positionCount, onMovePosition, variant }: { task: Task; index: number; isOverdue?: boolean; positionCount?: number; onMovePosition?: (newIndex: number) => void; variant: CardVariant }) {
   const {
     attributes,
     listeners,
@@ -55,13 +58,14 @@ function SortableTaskCard({ task, index, isOverdue, positionCount, onMovePositio
   };
 
   return (
-    <div ref={setNodeRef} style={style}>
-      <TaskCard task={task} index={index} isOverdue={isOverdue} dragListeners={listeners} dragAttributes={attributes} positionCount={positionCount} onMovePosition={onMovePosition} />
+    <div ref={setNodeRef} style={style} className={variant === "now" ? "md:col-span-2" : undefined}>
+      <TaskCard task={task} index={index} isOverdue={isOverdue} dragListeners={listeners} dragAttributes={attributes} positionCount={positionCount} onMovePosition={onMovePosition} variant={variant} />
     </div>
   );
 }
 
-function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, positionCount, onMovePosition }: { task: Task; index: number; isOverdue?: boolean; dragListeners?: DraggableSyntheticListeners; dragAttributes?: DraggableAttributes; positionCount?: number; onMovePosition?: (newIndex: number) => void }) {
+function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, positionCount, onMovePosition, variant = "next" }: { task: Task; index: number; isOverdue?: boolean; dragListeners?: DraggableSyntheticListeners; dragAttributes?: DraggableAttributes; positionCount?: number; onMovePosition?: (newIndex: number) => void; variant?: CardVariant }) {
+  const isNow = variant === "now";
   const [isPending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
   const [hoursInput, setHoursInput] = useState("");
@@ -155,9 +159,9 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
       animate={{ opacity: isPending ? 0.4 : 1, y: 0 }}
       transition={{ delay: index * 0.1 }}
     >
-      <Card className={`glass-strong relative group min-w-0 gap-2 ${isOverdue ? "glow-red border-red-500/40" : ""}`}>
+      <Card className={`glass-strong relative group min-w-0 gap-2 ${isNow ? "ring-2 ring-primary/40 md:py-7" : ""} ${isOverdue ? "glow-red border-red-500/40" : ""}`}>
         <div
-          className="absolute left-0 top-0 h-1 w-full"
+          className={`absolute left-0 top-0 w-full ${isNow ? "h-1.5" : "h-1"}`}
           style={{ backgroundColor: cat.color }}
         />
         <CardHeader className="pb-0 md:pb-2">
@@ -198,6 +202,16 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
               ) : (
                 <span className="rounded border border-border/50 px-1.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums shrink-0" title="Focus priority">
                   #{index + 1}
+                </span>
+              )}
+              <RankReasonPopover task={optimisticTask} position={index + 1} isTop />
+              {isNow ? (
+                <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary-foreground shrink-0">
+                  Now
+                </span>
+              ) : (
+                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground shrink-0">
+                  Up next
                 </span>
               )}
               <Badge
@@ -279,7 +293,7 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
                 <X className="h-3.5 w-3.5" />
               </Button>
             </div>
-          <CardTitle className="col-span-3 row-start-2 text-base leading-tight break-words md:col-span-2">
+          <CardTitle className={`col-span-3 row-start-2 leading-tight break-words md:col-span-2 ${isNow ? "text-lg md:text-2xl" : "text-base"}`}>
             {editingTitle ? (
               <input
                 autoFocus
@@ -357,9 +371,9 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
           </div>
         </CardHeader>
         <CardContent className="pt-0">
-          {/* AI sequencing note: desktop only, hidden on mobile to keep cards compact. */}
+          {/* AI sequencing note: Up next cards show it on desktop only to stay compact on mobile. */}
           {task.sequenceReason && (
-            <p className="hidden md:block text-xs text-muted-foreground italic">
+            <p className={`${isNow ? "block md:text-sm" : "hidden md:block"} text-xs text-muted-foreground italic`}>
               {task.sequenceReason}
             </p>
           )}
@@ -389,6 +403,42 @@ function TaskCard({ task, index, isOverdue, dragListeners, dragAttributes, posit
                 <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setConfirming(false)}>
                   Cancel
                 </Button>
+              </div>
+            </div>
+          ) : isNow ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant={isRunning(task.id) ? "secondary" : "default"}
+                className="h-8"
+                onClick={() => {
+                  if (isRunning(task.id)) {
+                    pauseTimer(task.id);
+                  } else {
+                    startTimer(task.id, task.title);
+                  }
+                }}
+              >
+                {isRunning(task.id) ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+                {isRunning(task.id) ? "Pause" : hasTimer(task.id) ? "Resume" : "Start"}
+              </Button>
+              <Button size="sm" variant="outline" className="h-8" onClick={startConfirm}>
+                <Check className="h-3.5 w-3.5" />
+                Done
+              </Button>
+              <div className="ml-auto hidden items-center gap-0.5 md:flex">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-primary"
+                  asChild
+                  title="Notes"
+                >
+                  <Link href={`/tasks/${task.id}`}>
+                    <FileText className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+                <LogHoursDialog task={task} variant="icon" className="h-7 w-7" />
               </div>
             </div>
           ) : (
@@ -510,10 +560,10 @@ export function TopTasks({ tasks, overdueIds, queueTaskIds = [] }: { tasks: Task
 
   return (
     <div ref={setNodeRef} className={`rounded-lg transition-colors ${isOver ? "ring-2 ring-primary/50 bg-primary/5" : ""}`}>
-      <SortableContext id="top-priority" items={items.map((t) => t.id)} strategy={horizontalListSortingStrategy}>
-        <div className="grid gap-4 md:grid-cols-3">
+      <SortableContext id="top-priority" items={items.map((t) => t.id)} strategy={rectSortingStrategy}>
+        <div className="grid gap-3 md:grid-cols-2 md:gap-4">
           {items.map((task, i) => (
-            <SortableTaskCard key={task.id} task={task} index={i} isOverdue={overdueIds?.has(task.id)} positionCount={visibleIds.length} onMovePosition={(newIndex) => movePosition(task.id, newIndex)} />
+            <SortableTaskCard key={task.id} task={task} index={i} variant={i === 0 ? "now" : "next"} isOverdue={overdueIds?.has(task.id)} positionCount={visibleIds.length} onMovePosition={(newIndex) => movePosition(task.id, newIndex)} />
           ))}
         </div>
       </SortableContext>

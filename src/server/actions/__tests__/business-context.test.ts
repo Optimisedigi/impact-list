@@ -28,8 +28,14 @@ vi.mock('drizzle-orm', () => ({
   eq: vi.fn((col, val) => ({ col, val })),
 }))
 
+vi.mock('../focus-history', () => ({
+  recordFocusHistory: vi.fn(),
+  ensureBaseline: vi.fn(),
+}))
+
 import { getBusinessContext, saveBusinessContext } from '../business-context'
 import { businessContext } from '@/db/schema'
+import { ensureBaseline, recordFocusHistory } from '../focus-history'
 
 describe('business-context actions', () => {
   beforeEach(() => {
@@ -153,6 +159,15 @@ describe('business-context actions', () => {
       await saveBusinessContext(data)
 
       expect(mockInsert).not.toHaveBeenCalled()
+    })
+
+    it('records the saved context in focus history', async () => {
+      mockSelectLimit.mockReturnValueOnce([])
+
+      await saveBusinessContext(data)
+
+      expect(ensureBaseline).toHaveBeenCalledWith('business_context')
+      expect(recordFocusHistory).toHaveBeenCalledWith('business_context', 'current', 'created', data)
     })
 
     it('does not update when inserting new', async () => {

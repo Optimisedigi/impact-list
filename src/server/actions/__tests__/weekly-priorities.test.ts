@@ -34,6 +34,11 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))
 
+vi.mock('../focus-history', () => ({
+  recordFocusHistory: vi.fn(),
+  ensureBaseline: vi.fn(),
+}))
+
 // Mock time-utils to return a stable weekStart
 vi.mock('@/lib/time-utils', () => ({
   getWeekBounds: vi.fn(() => ({
@@ -45,6 +50,7 @@ vi.mock('@/lib/time-utils', () => ({
 import { getWeeklyPriorities, saveWeeklyPriorities } from '../weekly-priorities'
 import { revalidatePath } from 'next/cache'
 import { weeklyPriorities } from '@/db/schema'
+import { ensureBaseline, recordFocusHistory } from '../focus-history'
 
 describe('weekly-priorities actions', () => {
   beforeEach(() => {
@@ -131,6 +137,18 @@ describe('weekly-priorities actions', () => {
       await saveWeeklyPriorities('New')
 
       expect(mockUpdate).not.toHaveBeenCalled()
+    })
+
+    it('records the week in focus history after saving', async () => {
+      mockSelectLimit.mockReturnValueOnce([{ id: 10 }])
+
+      await saveWeeklyPriorities('Hire a VA')
+
+      expect(ensureBaseline).toHaveBeenCalledWith('weekly_priorities')
+      expect(recordFocusHistory).toHaveBeenCalledWith('weekly_priorities', '2026-03-02', 'updated', {
+        weekStart: '2026-03-02',
+        priorities: 'Hire a VA',
+      })
     })
 
     it('revalidates /focus path', async () => {

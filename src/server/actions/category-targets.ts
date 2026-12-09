@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { categoryTargets } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { targetsSnapshot } from "@/lib/focus-history";
+import { ensureBaseline, recordFocusHistory } from "./focus-history";
 
 export async function getCurrentTargets() {
   return db.select().from(categoryTargets);
@@ -17,6 +19,8 @@ export async function upsertCategoryTargets(
     throw new Error(`Targets must sum to 100%, got ${sum}%`);
   }
 
+  await ensureBaseline("category_targets");
+  let hadTargets = false;
   for (const t of targets) {
     const existing = await db
       .select()
@@ -24,6 +28,7 @@ export async function upsertCategoryTargets(
       .where(eq(categoryTargets.category, t.category as typeof categoryTargets.category.enumValues[number]));
 
     if (existing.length > 0) {
+      hadTargets = true;
       await db
         .update(categoryTargets)
         .set({
@@ -39,6 +44,8 @@ export async function upsertCategoryTargets(
     }
   }
 
+  // Targets must sum to 100%, so the submitted list is the whole split.
+  await recordFocusHistory("category_targets", "current", hadTargets ? "updated" : "created", targetsSnapshot(targets));
   revalidatePath("/settings");
   revalidatePath("/focus");
 }

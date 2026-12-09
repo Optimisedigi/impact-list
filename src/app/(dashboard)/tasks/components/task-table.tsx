@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Table,
   TableBody,
+  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -16,6 +17,7 @@ import { deleteTasks, duplicateTasks, bulkUpdateField } from "@/server/actions/t
 import { Trash2, Copy, Clipboard, ArrowUpDown, ChevronUp, ChevronDown } from "lucide-react";
 import type { Task } from "@/types";
 import { cn } from "@/lib/utils";
+import { groupTasksByFocus, type FocusOrder, type FocusGroup } from "@/lib/focus-rank";
 
 type SortOrder = "asc" | "desc";
 
@@ -77,7 +79,7 @@ import type { CategoryOption } from "@/lib/constants";
 
 export type CopiedCell = { field: string; value: string | number | null };
 
-export function TaskTable({ tasks, clientOptions, categoryMap, categoryOptions, highlightId, currentSort, currentOrder }: { tasks: Task[]; clientOptions: string[]; categoryMap: Record<string, { label: string; color: string }>; categoryOptions: CategoryOption[]; highlightId?: number; currentSort?: string; currentOrder?: SortOrder }) {
+export function TaskTable({ tasks, clientOptions, categoryMap, categoryOptions, highlightId, currentSort, currentOrder, focusOrder }: { tasks: Task[]; clientOptions: string[]; categoryMap: Record<string, { label: string; color: string }>; categoryOptions: CategoryOption[]; highlightId?: number; currentSort?: string; currentOrder?: SortOrder; focusOrder?: FocusOrder }) {
   const router = useRouter();
   const [widths, setWidths] = useState(() =>
     defaultColumns.map((c) => c.defaultWidth)
@@ -159,6 +161,11 @@ export function TaskTable({ tasks, clientOptions, categoryMap, categoryOptions, 
     });
   }, []);
 
+  // Default view groups by Focus order; a column sort shows the flat list instead.
+  const groups: FocusGroup<Task>[] | null = !currentSort && focusOrder ? groupTasksByFocus(tasks, focusOrder) : null;
+  // Shift-select ranges follow the on-screen order.
+  const displayTasks = groups ? groups.flatMap((g) => g.tasks) : tasks;
+
   const allSelected = tasks.length > 0 && selected.size === tasks.length;
 
   function toggleAll(checked: boolean) {
@@ -176,7 +183,7 @@ export function TaskTable({ tasks, clientOptions, categoryMap, categoryOptions, 
       setSelected((prev) => {
         const next = new Set(prev);
         for (let i = start; i <= end; i++) {
-          next.add(tasks[i].id);
+          next.add(displayTasks[i].id);
         }
         return next;
       });
@@ -350,19 +357,32 @@ export function TaskTable({ tasks, clientOptions, categoryMap, categoryOptions, 
             </TableRow>
           </TableHeader>
           <TableBody>
-            {tasks.map((task, index) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                selected={selected.has(task.id)}
-                onSelect={(checked, shiftKey) => toggleOne(index, task.id, checked, shiftKey)}
-                clientOptions={clientOptions}
-                categoryMap={categoryMap}
-                categoryOptions={categoryOptions}
-                onCopyCell={(cell) => { setCopiedCell(cell); setCopiedRows([]); }}
-                isHighlighted={activeHighlightId === task.id}
-              />
-            ))}
+            {(groups ?? [{ key: "none", label: "", tasks }]).map((group) => {
+              const offset = displayTasks.indexOf(group.tasks[0]);
+              return [
+                groups && (
+                  <TableRow key={`group-${group.key}`} className="hover:bg-transparent">
+                    <TableCell colSpan={12} className="bg-muted/40 px-2 py-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      {group.label} <span className="font-normal tabular-nums">({group.tasks.length})</span>
+                    </TableCell>
+                  </TableRow>
+                ),
+                ...group.tasks.map((task, i) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    selected={selected.has(task.id)}
+                    onSelect={(checked, shiftKey) => toggleOne(offset + i, task.id, checked, shiftKey)}
+                    clientOptions={clientOptions}
+                    categoryMap={categoryMap}
+                    categoryOptions={categoryOptions}
+                    onCopyCell={(cell) => { setCopiedCell(cell); setCopiedRows([]); }}
+                    isHighlighted={activeHighlightId === task.id}
+                    focusPosition={focusOrder?.positions[task.id]}
+                  />
+                )),
+              ];
+            })}
           </TableBody>
         </Table>
       </div>

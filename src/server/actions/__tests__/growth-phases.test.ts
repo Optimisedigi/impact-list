@@ -7,7 +7,8 @@ const mockSet = vi.fn(() => ({ where: mockWhere }))
 const mockValues = vi.fn(() => ({ returning: mockReturning }))
 const mockInsert = vi.fn(() => ({ values: mockValues }))
 const mockUpdate = vi.fn(() => ({ set: mockSet }))
-const mockDeleteWhere = vi.fn()
+const mockDeleteReturning = vi.fn(() => [] as unknown[])
+const mockDeleteWhere = vi.fn(() => ({ returning: mockDeleteReturning }))
 const mockDelete = vi.fn(() => ({ where: mockDeleteWhere }))
 
 // Mock select chain for setActivePhase's phase lookup
@@ -54,9 +55,15 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))
 
+vi.mock('../focus-history', () => ({
+  recordFocusHistory: vi.fn(),
+  ensureBaseline: vi.fn(),
+}))
+
 import { createPhase, updatePhase, setActivePhase, deletePhase } from '../growth-phases'
 import { revalidatePath } from 'next/cache'
 import { growthPhases } from '@/db/schema'
+import { ensureBaseline, recordFocusHistory } from '../focus-history'
 
 describe('growth-phases actions', () => {
   beforeEach(() => {
@@ -110,6 +117,17 @@ describe('growth-phases actions', () => {
       const result = await createPhase({ name: 'New Phase' })
       expect(result).toEqual(row)
     })
+
+    it('stores the baseline first, then records the new goal in focus history', async () => {
+      mockReturning.mockResolvedValueOnce([{ id: 7, name: 'Goal', description: null, focusAreas: null, timeframe: '90_day', isActive: false }])
+
+      await createPhase({ name: 'Goal' })
+
+      expect(ensureBaseline).toHaveBeenCalledWith('goal')
+      expect(recordFocusHistory).toHaveBeenCalledWith('goal', '7', 'created', {
+        name: 'Goal', description: null, focusAreas: null, timeframe: '90_day', isActive: false,
+      })
+    })
   })
 
   describe('updatePhase', () => {
@@ -132,6 +150,12 @@ describe('growth-phases actions', () => {
 
       expect(revalidatePath).toHaveBeenCalledWith('/settings')
       expect(revalidatePath).toHaveBeenCalledWith('/focus')
+    })
+
+    it('records the updated goal in focus history', async () => {
+      await updatePhase(1, { name: 'Y' })
+
+      expect(recordFocusHistory).toHaveBeenCalledWith('goal', '1', 'updated', expect.objectContaining({ name: 'Phase 1' }))
     })
   })
 
@@ -170,6 +194,17 @@ describe('growth-phases actions', () => {
       expect(updateCallLog[1].whereArg).toEqual({ col: 'growthPhases.id', val: 4 })
     })
 
+    it('records the new goal as activated and the one it replaces as deactivated', async () => {
+      mockSelectWhere
+        .mockResolvedValueOnce([{ id: 4, name: 'Phase 4', timeframe: '90_day', isActive: false }])
+        .mockResolvedValueOnce([{ id: 2, name: 'Phase 2', timeframe: '90_day', isActive: true }])
+
+      await setActivePhase(4)
+
+      expect(recordFocusHistory).toHaveBeenCalledWith('goal', '2', 'deactivated', expect.objectContaining({ isActive: false }))
+      expect(recordFocusHistory).toHaveBeenCalledWith('goal', '4', 'activated', expect.objectContaining({ name: 'Phase 4', isActive: true }))
+    })
+
     it('does nothing if the phase is not found', async () => {
       mockSelectWhere.mockResolvedValueOnce([])
 
@@ -177,6 +212,7 @@ describe('growth-phases actions', () => {
 
       expect(updateCallLog).toHaveLength(0)
       expect(revalidatePath).not.toHaveBeenCalled()
+      expect(recordFocusHistory).not.toHaveBeenCalled()
     })
 
     it('revalidates /settings and /focus', async () => {
@@ -195,6 +231,14 @@ describe('growth-phases actions', () => {
 
       expect(mockDelete).toHaveBeenCalledWith(growthPhases)
       expect(mockDeleteWhere).toHaveBeenCalledWith({ col: 'growthPhases.id', val: 2 })
+    })
+
+    it('records the deleted goal in focus history', async () => {
+      mockDeleteReturning.mockReturnValueOnce([{ id: 2, name: 'Old goal', description: null, focusAreas: null, timeframe: '180_day', isActive: true }])
+
+      await deletePhase(2)
+
+      expect(recordFocusHistory).toHaveBeenCalledWith('goal', '2', 'deleted', expect.objectContaining({ name: 'Old goal' }))
     })
 
     it('revalidates /settings path only', async () => {

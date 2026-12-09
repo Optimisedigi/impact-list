@@ -3,6 +3,8 @@
 import { db } from "@/db";
 import { businessContext } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { businessSnapshot } from "@/lib/focus-history";
+import { ensureBaseline, recordFocusHistory } from "./focus-history";
 
 export interface BusinessContextData {
   businessName: string;
@@ -28,6 +30,7 @@ export async function getBusinessContext(): Promise<BusinessContextData | null> 
 }
 
 export async function saveBusinessContext(data: BusinessContextData) {
+  await ensureBaseline("business_context");
   const existing = await db.select().from(businessContext).limit(1);
   if (existing.length > 0) {
     await db
@@ -52,4 +55,10 @@ export async function saveBusinessContext(data: BusinessContextData) {
       startDate: data.startDate,
     });
   }
+  await recordFocusHistory(
+    "business_context",
+    "current",
+    existing.length > 0 ? "updated" : "created",
+    businessSnapshot(data)
+  );
 }

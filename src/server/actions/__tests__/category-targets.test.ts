@@ -42,8 +42,14 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))
 
+vi.mock('../focus-history', () => ({
+  recordFocusHistory: vi.fn(),
+  ensureBaseline: vi.fn(),
+}))
+
 import { upsertCategoryTargets } from '../category-targets'
 import { revalidatePath } from 'next/cache'
+import { recordFocusHistory } from '../focus-history'
 
 describe('category-targets actions', () => {
   beforeEach(() => {
@@ -86,6 +92,7 @@ describe('category-targets actions', () => {
 
       expect(mockInsert).not.toHaveBeenCalled()
       expect(mockUpdate).not.toHaveBeenCalled()
+      expect(recordFocusHistory).not.toHaveBeenCalled()
     })
 
     it('succeeds and revalidates when percentages sum to 100', async () => {
@@ -131,6 +138,9 @@ describe('category-targets actions', () => {
 
       expect(mockUpdate).toHaveBeenCalledTimes(2)
       expect(mockInsert).not.toHaveBeenCalled()
+      expect(recordFocusHistory).toHaveBeenCalledWith('category_targets', 'current', 'updated', {
+        targets: { admin: 50, client_delivery: 50 },
+      })
     })
 
     it('handles a mix of inserts and updates', async () => {

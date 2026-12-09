@@ -21,6 +21,7 @@ import { PhaseProgressRing } from "./components/phase-progress-ring";
 import { FocusDndProvider } from "./components/focus-dnd-provider";
 import type { PeriodKey } from "@/server/queries/analytics";
 import { ScoreButton } from "@/components/ui/score-button";
+import { buildFocusOrder } from "@/lib/focus-rank";
 
 async function fetchAllocation(period: PeriodKey) {
   "use server";
@@ -51,6 +52,8 @@ export default async function FocusPage() {
   const focusWeekTasks = weekTasks.filter((t) => !topIds.has(t.id));
   const filteredWeekTasks = focusWeekTasks.filter((t) => !t.unnumberedInFocus);
   const unnumberedWeekTasks = focusWeekTasks.filter((t) => t.unnumberedInFocus);
+  const focusOrder = buildFocusOrder(topTasks, weekTasks);
+  const queueTaskIds = focusOrder.ids.slice(focusOrder.topCount);
 
   return (
     <div className="space-y-3 md:space-y-6 min-w-0">
@@ -59,9 +62,9 @@ export default async function FocusPage() {
           <h1 className="text-lg md:text-2xl font-bold tracking-tight">Focus Board</h1>
           <p className="text-sm text-muted-foreground hidden md:block">Your daily command center. Work on what matters most.</p>
         </div>
-        {/* Mobile only: Top Priority label shares the heading line. */}
+        {/* Mobile only: Now label shares the heading line. */}
         <h2 className="md:hidden shrink-0 text-sm font-medium text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-          Top Priority
+          Now
         </h2>
         <div className="hidden md:block">
           <ScoreButton />
@@ -69,9 +72,9 @@ export default async function FocusPage() {
       </div>
 
       <FocusDndProvider>
-        <section aria-label="Top Priority">
-          <h2 className="hidden md:block mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wider">Top Priority</h2>
-          <TopTasks tasks={topTasks} overdueIds={overdueIds} queueTaskIds={filteredWeekTasks.map((t) => t.id)} />
+        <section aria-label="Now">
+          <h2 className="hidden md:block mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wider">Now</h2>
+          <TopTasks tasks={topTasks} overdueIds={overdueIds} queueTaskIds={queueTaskIds} />
         </section>
 
         {/* DOM order is the mobile order (This Week, Weekly Hours, goal, allocation).

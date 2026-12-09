@@ -175,6 +175,18 @@ function InlineDateEdit({
   );
 }
 
+function FocusPositionBadge({ position, className = "" }: { position?: number; className?: string }) {
+  if (position === undefined) return null;
+  return (
+    <span
+      className={`shrink-0 whitespace-nowrap rounded border border-primary/40 px-1 text-[10px] font-medium leading-4 text-primary tabular-nums ${className}`}
+      title={`Position ${position} on the Focus board`}
+    >
+      Focus #{position}
+    </span>
+  );
+}
+
 export function TaskRow({
   task,
   selected,
@@ -184,6 +196,7 @@ export function TaskRow({
   categoryOptions,
   onCopyCell,
   isHighlighted,
+  focusPosition,
 }: {
   task: Task;
   selected: boolean;
@@ -193,6 +206,7 @@ export function TaskRow({
   categoryOptions: CategoryOption[];
   onCopyCell: (cell: CopiedCell) => void;
   isHighlighted?: boolean;
+  focusPosition?: number;
 }) {
   const { startTimer, pauseTimer, isRunning, isPaused, finishTimer, getAllocatedSeconds } = useTaskTimer();
   const timerActive = isRunning(task.id);
@@ -298,6 +312,7 @@ export function TaskRow({
       <TableCell>
         <div className="flex items-center gap-1.5">
           <FocusStar task={optimisticTask} />
+          <FocusPositionBadge position={focusPosition} />
           <InlineEdit
             value={optimisticTask.title}
             onSave={(v) => saveField("title", v)}
@@ -503,6 +518,7 @@ export function TaskRow({
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-start gap-2">
                 <FocusStar task={optimisticTask} className="mt-0.5" />
+                <FocusPositionBadge position={focusPosition} className="mt-0.5" />
                 <Link href={`/tasks/${task.id}`} className="min-w-0 flex-1 text-sm font-medium leading-tight hover:underline">
                   {optimisticTask.title}
                 </Link>

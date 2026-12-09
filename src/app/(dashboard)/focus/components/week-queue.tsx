@@ -15,6 +15,7 @@ import { quickLogHours } from "@/server/actions/time-entries";
 import { useTaskTimer } from "@/components/timer/task-timer-context";
 import { LogHoursDialog } from "./log-hours-dialog";
 import { QuickAddTask } from "./quick-add-task";
+import { RankReasonPopover } from "./rank-reason-popover";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -234,6 +235,9 @@ function QueueItem({ task, isOverdue, dragListeners, dragAttributes, position, p
             #
           </button>
         ) : null}
+        {(position !== undefined || onRestoreNumber) && (
+          <RankReasonPopover task={optimisticTask} position={position} isTop={false} className="hidden md:block -ml-1 mt-0.5" />
+        )}
         {dragListeners && (
           <button
             className="hidden md:block cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0 -ml-1 mt-1"

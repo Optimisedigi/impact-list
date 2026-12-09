@@ -1,4 +1,6 @@
 import { getTasksByFilter, getDistinctClients } from "@/server/queries/tasks";
+import { getTopTasksByLeverage, getThisWeekTasks } from "@/server/queries/analytics";
+import { buildFocusOrder } from "@/lib/focus-rank";
 import { getAllClients } from "@/server/actions/clients";
 import { getAllCategories } from "@/server/actions/categories";
 import { generateRecurringTasks } from "@/server/actions/recurring-tasks";
@@ -18,13 +20,16 @@ export default async function TasksPage({
   // Normalize order to "asc" | "desc" so the table UI doesn't need to handle garbage.
   const sortOrder = params.order === "asc" ? "asc" : "desc";
   // Auto-generate any due recurring tasks in parallel with data fetching
-  const [tasks, clients, managedClients, dbCategories] = await Promise.all([
+  const [tasks, clients, managedClients, dbCategories, , topTasks, weekTasks] = await Promise.all([
     getTasksByFilter(params),
     getDistinctClients(),
     getAllClients(),
     getAllCategories(),
     generateRecurringTasks({ skipRevalidate: true }),
+    getTopTasksByLeverage(3),
+    getThisWeekTasks(),
   ]);
+  const focusOrder = buildFocusOrder(topTasks, weekTasks);
   const clientNames = managedClients.length > 0
     ? managedClients.map((c) => c.name)
     : clients;
@@ -58,6 +63,7 @@ export default async function TasksPage({
           highlightId={params.highlight ? Number(params.highlight) : undefined}
           currentSort={params.sort}
           currentOrder={sortOrder}
+          focusOrder={focusOrder}
         />
       </div>
     </div>

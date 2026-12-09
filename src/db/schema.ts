@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
 
 export const tasks = sqliteTable("tasks", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -317,3 +317,24 @@ export const apiRequests = sqliteTable("api_requests", {
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
 });
+
+// Append-only record of what steered the AI (goals, weekly priorities, business
+// context, category targets). Each row holds the full state after a change.
+export const focusHistory = sqliteTable(
+  "focus_history",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    kind: text("kind", {
+      enum: ["goal", "weekly_priorities", "business_context", "category_targets"],
+    }).notNull(),
+    entityKey: text("entity_key").notNull(),
+    action: text("action", {
+      enum: ["created", "updated", "activated", "deactivated", "deleted", "baseline"],
+    }).notNull(),
+    snapshot: text("snapshot").notNull(),
+    changedAt: text("changed_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index("focus_history_kind_changed_at_idx").on(t.kind, t.changedAt)]
+);

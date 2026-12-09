@@ -12,6 +12,7 @@ import {
   GanttChart,
   Settings,
   Hourglass,
+  History,
   Zap,
   PanelLeftClose,
   PanelLeftOpen,
@@ -31,6 +32,7 @@ const icons = {
   "gantt-chart": GanttChart,
   settings: Settings,
   hourglass: Hourglass,
+  history: History,
 } as const;
 
 const NAV_ITEMS = [
@@ -42,6 +44,7 @@ const NAV_ITEMS = [
   { href: "/treemap", label: "Treemap", icon: "layout-grid" as const },
   { href: "/timeline", label: "Timeline", icon: "gantt-chart" as const },
   { href: "/life-weeks", label: "Life in Weeks", icon: "hourglass" as const },
+  { href: "/history", label: "Focus history", icon: "history" as const },
   { href: "/settings", label: "Settings", icon: "settings" as const },
 ];
 
