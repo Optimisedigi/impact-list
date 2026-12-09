@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { YearGrid as YearGridModel } from "@/lib/calendar/year-grid";
 import type { ResolvedColor } from "@/server/queries/calendar-color-labels";
 import type { CalendarTarget } from "@/server/queries/calendar-targets";
@@ -17,6 +18,7 @@ import { Plus } from "lucide-react";
 
 interface YearGridProps {
   grid: YearGridModel;
+  eventCount: number;
   resolvedColors: ResolvedColor[];
   targets: CalendarTarget[];
   profiles: ProfileWithColor[];
@@ -31,10 +33,12 @@ export const DAY_ROW_HEIGHT = DAY_ROW_HEIGHT_DESKTOP;
 
 export function YearGrid({
   grid,
+  eventCount,
   resolvedColors,
   targets,
   profiles,
 }: YearGridProps) {
+  const router = useRouter();
   const [dialog, setDialog] = useState<EventDialogState>({ open: false });
   const [hiddenIds, toggleProfile] = useHiddenProfiles(profiles);
   const defaultProfileColor =
@@ -91,12 +95,8 @@ export function YearGrid({
     };
   }, [grid, hiddenIds]);
 
-  // When viewing the current year, scroll horizontally so today's month is
-  // the leftmost visible column. Earlier months remain reachable by scrolling left.
-  useEffect(() => {
-    const today = new Date();
-    if (today.getFullYear() !== grid.year) return;
-    const target = monthRefs.current[today.getMonth()];
+  const scrollToCurrentMonth = useCallback(() => {
+    const target = monthRefs.current[new Date().getMonth()];
     const container = scrollRef.current;
     if (!target || !container) return;
     // Disable snap during programmatic scroll so it lands exactly on offsetLeft.
@@ -106,14 +106,59 @@ export function YearGrid({
     requestAnimationFrame(() => {
       container.style.scrollSnapType = prevSnap || "x mandatory";
     });
-  }, [grid.year]);
+  }, []);
+
+  // When viewing the current year, scroll horizontally so today's month is
+  // the leftmost visible column. Earlier months remain reachable by scrolling left.
+  useEffect(() => {
+    if (new Date().getFullYear() !== grid.year) return;
+    scrollToCurrentMonth();
+  }, [grid.year, scrollToCurrentMonth]);
+
+  function goToToday() {
+    if (new Date().getFullYear() === grid.year) {
+      scrollToCurrentMonth();
+    } else {
+      router.push("/calendar");
+    }
+  }
+
+  const currentMonthIndex = new Date().getFullYear() === grid.year ? new Date().getMonth() : null;
 
   return (
     <div className="flex h-full flex-col bg-background">
-      {/* Year band — yellow band doubles as the year switcher. */}
-      <div className="h-6 border-b border-border bg-[oklch(0.93_0.12_95)] sm:h-7">
-        <YearSwitcher year={grid.year} variant="band" />
-      </div>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2 md:px-4">
+        <div className="flex min-w-0 items-baseline gap-3">
+          <h1 className="text-lg font-semibold tracking-tight">Calendar</h1>
+          <p className="hidden text-[13px] text-muted-foreground tabular-nums sm:block">
+            {grid.year}, {eventCount} event{eventCount === 1 ? "" : "s"}
+            {profiles.length > 1 ? ` across ${profiles.length} calendars` : ""}
+          </p>
+        </div>
+        {/* Desktop: calendar filter chips sit in the header row. Mobile keeps them in the shell header slot. */}
+        <ProfileFilter
+          profiles={profiles}
+          hiddenIds={hiddenIds}
+          onToggle={toggleProfile}
+          className="hidden min-w-0 flex-1 md:flex"
+        />
+        <div className="ml-auto flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" className="h-8" onClick={goToToday}>
+            Today
+          </Button>
+          <YearSwitcher year={grid.year} />
+          <Button
+            type="button"
+            size="sm"
+            className="h-8"
+            onClick={() => setDialog({ open: true, mode: "create" })}
+            aria-label="Add event"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span className="max-sm:hidden">Add event</span>
+          </Button>
+        </div>
+      </header>
 
       <div ref={scrollRef} className="flex-1 overflow-x-auto overflow-y-auto">
         <div
@@ -126,8 +171,8 @@ export function YearGrid({
             scrollSnapType: "x mandatory",
           }}
         >
-          {/* Season header row — spans all 12 columns. */}
-          <SeasonHeader months={filteredGrid.months} />
+          {/* Season line and month names — span all 12 columns. */}
+          <SeasonHeader months={filteredGrid.months} currentMonthIndex={currentMonthIndex} />
 
           {/* Month columns. */}
           {filteredGrid.months.map((m) => (
@@ -149,15 +194,6 @@ export function YearGrid({
             />
           ))}
         </div>
-      </div>
-
-      {/* Desktop: profile filter chips pinned to the bottom of the calendar. */}
-      <div className="hidden md:block">
-        <ProfileFilter
-          profiles={profiles}
-          hiddenIds={hiddenIds}
-          onToggle={toggleProfile}
-        />
       </div>
 
       {/* Mobile: chips rendered into the shell's mobile header slot, to the
@@ -190,18 +226,6 @@ export function YearGrid({
         }
       />
 
-      {/* Floating "+" FAB — quick-add an event without picking a day first.
-          The dialog defaults to today's date; the user can change it inside. */}
-      <Button
-        type="button"
-        size="icon"
-        onClick={() => setDialog({ open: true, mode: "create" })}
-        className="fixed bottom-6 right-6 z-50 h-12 w-12 rounded-full shadow-lg"
-        aria-label="Add event"
-        title="Add event"
-      >
-        <Plus className="h-5 w-5" />
-      </Button>
       {/* Background poller: silently triggers /api/calendar/sync every 5 min
           while this view is mounted, so remote-side changes show up without
           needing to open Settings. */}

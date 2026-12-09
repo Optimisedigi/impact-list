@@ -1,15 +1,14 @@
 "use client";
 
 import { useState, useOptimistic, useTransition, useEffect, useRef } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { openNativePicker } from "@/components/ui/input";
 import { DEFAULT_CATEGORIES } from "@/lib/constants";
 import type { CategoryKey } from "@/lib/constants";
 import type { Task } from "@/types";
 import { formatDateShort, todayLocalISO } from "@/lib/time-utils";
-import { Zap, Repeat, X, Check, GripVertical, ArrowUpToLine, FileText, Play, Pause, AlertTriangle, MoreHorizontal, CalendarClock, ListOrdered, Hash } from "lucide-react";
+import { daysLate, lateLabel } from "@/lib/focus-utils";
+import { Repeat, X, Check, GripVertical, ArrowUpToLine, FileText, Play, Pause, MoreHorizontal, CalendarClock, ListOrdered, Hash } from "lucide-react";
 import { updateTaskField, dismissFromFocus, reorderFocusTasks, promoteToTopPriority, setFocusPosition, removeFocusNumber, restoreFocusNumber } from "@/server/actions/tasks";
 import { quickLogHours } from "@/server/actions/time-entries";
 import { useTaskTimer } from "@/components/timer/task-timer-context";
@@ -90,7 +89,7 @@ function PositionMenuItems({ position, positionCount, onMovePosition, onRemoveNu
   );
 }
 
-function QueueItem({ task, isOverdue, dragListeners, dragAttributes, position, positionCount, onMovePosition, onRemoveNumber, onRestoreNumber, onMoveUp }: { task: Task; isOverdue?: boolean; dragListeners?: DraggableSyntheticListeners; dragAttributes?: DraggableAttributes; position?: number; positionCount?: number; onMovePosition?: (newIndex: number) => void; onRemoveNumber?: () => void; onRestoreNumber?: () => void; onMoveUp?: () => void }) {
+function QueueItem({ task, dragListeners, dragAttributes, position, positionCount, onMovePosition, onRemoveNumber, onRestoreNumber, onMoveUp }: { task: Task; isOverdue?: boolean; dragListeners?: DraggableSyntheticListeners; dragAttributes?: DraggableAttributes; position?: number; positionCount?: number; onMovePosition?: (newIndex: number) => void; onRemoveNumber?: () => void; onRestoreNumber?: () => void; onMoveUp?: () => void }) {
   const [isPending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
   const [hoursInput, setHoursInput] = useState("");
@@ -205,9 +204,11 @@ function QueueItem({ task, isOverdue, dragListeners, dragAttributes, position, p
     );
   }
 
+  const late = lateLabel(optimisticTask.deadline);
+
   return (
     <div
-      className={`relative flex flex-nowrap items-center gap-y-1 rounded-md border px-2 py-1 md:flex-wrap md:px-3 md:py-2 group ${isOverdue ? "glow-red border-red-500/40" : "border-border/50"} ${isPending ? "opacity-40" : ""}`}
+      className={`relative flex flex-nowrap items-center gap-y-1 px-0.5 py-1 md:flex-wrap group ${isPending ? "opacity-40" : ""}`}
     >
       <div className="flex items-start gap-2 min-w-0 flex-1">
         {position !== undefined && onMovePosition && positionCount ? (
@@ -240,6 +241,8 @@ function QueueItem({ task, isOverdue, dragListeners, dragAttributes, position, p
         )}
         {dragListeners && (
           <button
+            type="button"
+            aria-label="Drag to reorder"
             className="hidden md:block cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0 -ml-1 mt-1"
             {...dragListeners}
             {...dragAttributes}
@@ -294,18 +297,22 @@ function QueueItem({ task, isOverdue, dragListeners, dragAttributes, position, p
         ) : (
           <button
             type="button"
-            className={`hidden md:inline text-xs text-muted-foreground cursor-pointer hover:text-foreground ${optimisticTask.deadline ? "" : "md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"}`}
+            className={`text-xs cursor-pointer whitespace-nowrap ${late ? "shrink-0 font-semibold tabular-nums text-destructive hover:underline" : `hidden md:inline text-muted-foreground hover:text-foreground ${optimisticTask.deadline ? "" : "md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"}`}`}
             onClick={() => setEditingDeadline(true)}
             title={optimisticTask.deadline ? "Click to edit deadline" : "Add due date"}
           >
-            {optimisticTask.deadline ? formatDateShort(optimisticTask.deadline) : "Add due date"}
+            {late ? (
+              <>
+                <span className="hidden md:inline">{late}</span>
+                <span className="md:hidden">{daysLate(optimisticTask.deadline)}d late</span>
+              </>
+            ) : optimisticTask.deadline ? formatDateShort(optimisticTask.deadline) : "Add due date"}
           </button>
         )}
         {task.leverageScore && (
-          <Badge variant="outline" className="border-0 text-xs text-yellow-400 group-hover:hidden">
-            <Zap className="mr-0.5 h-3 w-3" />
-            {task.leverageScore}
-          </Badge>
+          <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums group-hover:hidden" title="Leverage score">
+            {task.leverageScore}/10
+          </span>
         )}
         {isRunning(task.id) && (
           <Button
@@ -546,20 +553,20 @@ export function WeekQueue({ tasks, overdueIds, overdueTasks, topTaskIds = [], to
   const isEmpty = items.length === 0 && !hasOverdue && unnumberedTasks.length === 0;
 
   return (
-    <Card ref={setDropRef} className={`glass gap-2 py-3 transition-colors md:gap-6 md:py-6 ${isOver ? "ring-2 ring-primary/50 bg-primary/5" : ""}`}>
-      <CardHeader className="px-3 pb-0 md:px-6 md:pb-2">
-        <CardTitle className="text-base">This Week</CardTitle>
-      </CardHeader>
-      <CardContent className="px-3 md:px-6">
+    <section ref={setDropRef} aria-labelledby="focus-this-week" className={`rounded-lg border bg-card px-3 py-2 text-card-foreground transition-colors md:px-3.5 ${isOver ? "ring-2 ring-primary/50 bg-primary/5" : ""}`}>
+      <h2 id="focus-this-week" className="mb-1 flex items-baseline gap-2 text-sm font-semibold">
+        This week <span className="text-[13px] font-medium text-muted-foreground tabular-nums">{items.length + unnumberedTasks.length}</span>
+      </h2>
+      <div>
         {isEmpty ? (
           <p className="text-sm text-muted-foreground">
             {isOver ? "Drop here to move into This Week" : "No tasks due this week."}
           </p>
         ) : (
-          <div className="space-y-2 md:space-y-3">
+          <div className="space-y-2">
             {items.length > 0 && (
               <SortableContext id="week-queue" items={items.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-                <div className="space-y-1.5 md:space-y-2">
+                <div className="divide-y divide-border">
                   {items.map((task, index) => (
                     <SortableQueueItem key={task.id} task={task} position={positionOffset + index + 1} positionCount={positionOffset + items.length} onMovePosition={selectPosition} onRemoveNumber={() => handleRemoveNumber(task.id)} onMoveUp={() => selectPosition(task.id, positionOffset + index - 1)} isOverdue={overdueIds?.has(task.id)} />
                   ))}
@@ -567,18 +574,17 @@ export function WeekQueue({ tasks, overdueIds, overdueTasks, topTaskIds = [], to
               </SortableContext>
             )}
             {hasOverdue && (
-              <div className="space-y-1.5 md:space-y-2">
-                <h4 className="flex items-center gap-1.5 text-xs font-medium text-red-400 uppercase tracking-wider">
-                  <AlertTriangle className="h-3 w-3" />
-                  Overdue ({overdueTasks.length})
-                </h4>
+              <div className="divide-y divide-border">
+                <h3 className="mt-1 flex items-baseline gap-2 text-sm font-semibold">
+                  Overdue <span className="text-[13px] font-medium text-destructive tabular-nums">{overdueTasks.length}</span>
+                </h3>
                 {overdueTasks.map((task) => (
                   <QueueItem key={task.id} task={task} isOverdue />
                 ))}
               </div>
             )}
             {unnumberedTasks.length > 0 && (
-              <div className="space-y-1.5 md:space-y-2">
+              <div className="divide-y divide-border">
                 {unnumberedTasks.map((task) => (
                   <QueueItem key={task.id} task={task} isOverdue={overdueIds?.has(task.id)} onRestoreNumber={() => handleRestoreNumber(task.id)} />
                 ))}
@@ -586,10 +592,10 @@ export function WeekQueue({ tasks, overdueIds, overdueTasks, topTaskIds = [], to
             )}
           </div>
         )}
-        <div className="mt-2 md:mt-3">
+        <div className="mt-2">
           <QuickAddTask tasks={items} topTasks={topTasks} />
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

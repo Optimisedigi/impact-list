@@ -48,22 +48,22 @@ export function TimeAllocationTracker({
   const targetMap = Object.fromEntries(targets.map((t) => [t.category, t.targetPercentage]));
 
   return (
-    <Card className="glass gap-3 py-4 md:gap-6 md:py-6">
-      <CardHeader className="px-4 pb-0 md:px-6 md:pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">Time Allocation</CardTitle>
+    <Card className="gap-2 py-2.5">
+      <CardHeader className="px-3.5 pb-0">
+        <div className="flex flex-col gap-1.5">
+          <CardTitle className="text-sm">Time allocation</CardTitle>
           <Tabs value={period} onValueChange={(v) => changePeriod(v as PeriodKey)}>
-            <TabsList className="h-7 flex-wrap">
-              <TabsTrigger value="this_week" className="text-xs px-2 py-1">This Week</TabsTrigger>
-              <TabsTrigger value="last_week" className="text-xs px-2 py-1">Last Week</TabsTrigger>
-              <TabsTrigger value="this_month" className="text-xs px-2 py-1">This Month</TabsTrigger>
-              <TabsTrigger value="last_month" className="text-xs px-2 py-1">Last Month</TabsTrigger>
-              <TabsTrigger value="all_time" className="text-xs px-2 py-1">All Time</TabsTrigger>
+            <TabsList className="h-7 w-full">
+              <TabsTrigger value="this_week" className="text-xs px-1.5 py-1">Week</TabsTrigger>
+              <TabsTrigger value="last_week" className="text-xs px-1.5 py-1">Last week</TabsTrigger>
+              <TabsTrigger value="this_month" className="text-xs px-1.5 py-1">Month</TabsTrigger>
+              <TabsTrigger value="last_month" className="text-xs px-1.5 py-1">Last month</TabsTrigger>
+              <TabsTrigger value="all_time" className="text-xs px-1.5 py-1">All</TabsTrigger>
             </TabsList>
           </Tabs>
         </div>
       </CardHeader>
-      <CardContent className={`space-y-3 px-4 md:px-6 ${isPending ? "opacity-60" : ""}`}>
+      <CardContent className={`space-y-2 px-3.5 ${isPending ? "opacity-60" : ""}`}>
         {isPending && totalHours === 0 ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : totalHours === 0 ? (
@@ -84,7 +84,7 @@ export function TimeAllocationTracker({
                 </div>
                 <div className="relative h-2 rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full transition-all"
+                    className="h-full rounded-full transition-[width] motion-reduce:transition-none"
                     style={{ width: `${Math.min(actual, 100)}%`, backgroundColor: cat.color }}
                   />
                   <div

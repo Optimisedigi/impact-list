@@ -38,95 +38,78 @@ function wrapText(text: string, maxCharsPerLine: number): string[] {
 }
 
 function CustomContent(props: Record<string, unknown>) {
-  const { x, y, width, height, name, fill, urgency, leverageScore } = props as {
+  const { x, y, width, height, name, fill, leverageScore } = props as {
     x: number;
     y: number;
     width: number;
     height: number;
     name: string;
     fill: string;
-    urgency: number;
     leverageScore: number;
   };
 
-  if (width < 4 || height < 4) return null;
+  // The root node has no category colour; only task tiles render.
+  if (!fill || width < 4 || height < 4) return null;
 
   const lev = leverageScore ?? 1;
-  // Higher leverage = more prominent: brighter fill, bolder border
-  const opacity = 0.35 + (lev / 10) * 0.55; // 0.35 for low, 0.9 for high
-  const strokeOpacity = 0.2 + (lev / 10) * 0.5;
-  const strokeW = lev >= 7 ? 2 : 1;
-
-  // Determine how much text we can show
   const padding = 8;
+  const edge = 3;
   const innerWidth = width - padding * 2;
-  const innerHeight = height - padding * 2;
-  // Larger font for bigger (high-leverage) rectangles
-  const fontSize = Math.min(16, Math.max(9, Math.min(width, height) / 8));
+  const innerHeight = height - padding * 2 - edge;
+  const fontSize = lev >= 7 ? 13 : 12;
   const lineHeight = fontSize * 1.3;
-  const charsPerLine = Math.floor(innerWidth / (fontSize * 0.55));
-  const maxLines = Math.floor(innerHeight / lineHeight);
-  const showText = charsPerLine >= 3 && maxLines >= 1;
+  const charsPerLine = Math.floor(innerWidth / (fontSize * 0.56));
+  const scoreHeight = 15;
+  const maxLines = Math.min(4, Math.floor((innerHeight - scoreHeight) / lineHeight));
+  // Titles only where at least a readable line fits; small tiles rely on the tooltip.
+  const showText = charsPerLine >= 8 && maxLines >= 1;
+  const showScore = innerWidth >= 28 && innerHeight >= scoreHeight;
 
   let lines: string[] = [];
   if (showText) {
-    lines = wrapText(name, charsPerLine).slice(0, maxLines);
-    // Truncate last line if we cut off
-    if (lines.length === maxLines && wrapText(name, charsPerLine).length > maxLines) {
+    const all = wrapText(name, charsPerLine);
+    lines = all.slice(0, maxLines);
+    if (all.length > maxLines) {
       const last = lines[lines.length - 1];
-      if (last.length > 3) {
-        lines[lines.length - 1] = last.slice(0, last.length - 2) + "…";
-      }
+      lines[lines.length - 1] = (last.length > charsPerLine - 1 ? last.slice(0, charsPerLine - 1) : last) + "…";
     }
   }
 
-  // Show leverage badge in large enough rectangles
-  const showBadge = width > 60 && height > 40 && lev >= 5;
-
-  const textBlockHeight = lines.length * lineHeight + (showBadge ? fontSize + 4 : 0);
-  const textStartY = y + height / 2 - textBlockHeight / 2 + fontSize / 2;
-
   return (
     <g style={{ cursor: "pointer" }}>
+      <title>{`${name}: leverage ${lev}/10`}</title>
       <rect
         x={x}
         y={y}
         width={width}
         height={height}
-        fill={fill}
-        fillOpacity={opacity}
-        stroke={fill}
-        strokeWidth={strokeW}
-        strokeOpacity={strokeOpacity}
-        rx={3}
+        style={{ fill: `color-mix(in srgb, ${fill} 14%, var(--color-card))`, stroke: "var(--color-background)" }}
+        strokeWidth={2}
       />
+      <rect x={x + 1} y={y + 1} width={Math.max(0, width - 2)} height={edge} style={{ fill }} />
+      {showScore && (
+        <text
+          x={x + padding}
+          y={y + edge + padding + 10}
+          fontSize={11}
+          fontWeight="600"
+          style={{ fill: "var(--color-muted-foreground)", pointerEvents: "none" }}
+        >
+          {lev}/10
+        </text>
+      )}
       {showText && lines.map((line, i) => (
         <text
           key={i}
           x={x + padding}
-          y={textStartY + i * lineHeight}
-          fill="white"
+          y={y + edge + padding + scoreHeight + fontSize + i * lineHeight}
           fontSize={fontSize}
-          fontWeight={lev >= 7 ? "700" : "500"}
-          fillOpacity={0.6 + (lev / 10) * 0.4}
-          style={{ pointerEvents: "none" }}
+          fontWeight={lev >= 7 ? "600" : "500"}
+          style={{ fill: "var(--color-foreground)", pointerEvents: "none" }}
         >
           {line}
         </text>
       ))}
-      {showBadge && (
-        <text
-          x={x + padding}
-          y={textStartY + lines.length * lineHeight + 4}
-          fill="hsl(50 100% 70%)"
-          fontSize={fontSize * 0.75}
-          fontWeight="700"
-          fillOpacity={0.8}
-          style={{ pointerEvents: "none" }}
-        >
-          ⚡ {lev}/10
-        </text>
-      )}
     </g>
   );
 }
@@ -156,7 +139,7 @@ export function LeverageTreemap({ tasks }: { tasks: Task[] }) {
       size,
       category: t.category,
       urgency,
-      fill: cat?.color ?? "#888",
+      fill: cat?.color ?? "var(--color-muted-foreground)",
       leverageScore: lev,
       priorityScore: t.priorityScore,
       taskId: t.id,
@@ -167,7 +150,7 @@ export function LeverageTreemap({ tasks }: { tasks: Task[] }) {
   const usedCategories = [...new Set(data.map((d) => d.category))];
   const legendItems = usedCategories.map((key) => {
     const cat = DEFAULT_CATEGORIES[key as CategoryKey];
-    return { key, label: cat?.label ?? key, color: cat?.color ?? "#888" };
+    return { key, label: cat?.label ?? key, color: cat?.color ?? "var(--color-muted-foreground)" };
   });
 
   return (
@@ -176,14 +159,11 @@ export function LeverageTreemap({ tasks }: { tasks: Task[] }) {
       <div className="flex flex-wrap items-center gap-4 px-2 shrink-0">
         {legendItems.map((item) => (
           <div key={item.key} className="flex items-center gap-1.5">
-            <div className="h-3 w-3 rounded-full" style={{ backgroundColor: item.color, opacity: 0.8 }} />
+            <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} aria-hidden="true" />
             <span className="text-xs text-muted-foreground">{item.label}</span>
           </div>
         ))}
-        <div className="flex items-center gap-3 ml-auto text-xs text-muted-foreground">
-          <span>Larger area = higher leverage</span>
-          <span>Brighter = more urgent</span>
-        </div>
+        <span className="ml-auto text-xs text-muted-foreground">Hover a tile for its full title.</span>
       </div>
 
       <div className="flex-1 min-h-0">

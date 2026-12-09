@@ -53,6 +53,7 @@ html, body {
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
+/* ui-design: keep spent-accent — the app's existing brand blue; the approved redesign keeps the user's colours unchanged. */
 :root {
   --radius: 0.625rem;
   --cat-client-delivery: oklch(0.55 0.15 90);
@@ -142,35 +143,12 @@ html, body {
 }
 
 @layer utilities {
-  .glass {
-    background: oklch(0 0 0 / 3%);
-    backdrop-filter: blur(12px);
-    border: 1px solid oklch(0 0 0 / 8%);
-  }
-  .dark .glass {
-    background: oklch(1 0 0 / 5%);
-    border-color: oklch(1 0 0 / 10%);
-  }
+  /* Flat surfaces: the old frosted .glass classes now render as plain cards. */
+  .glass,
   .glass-strong {
-    background: oklch(0 0 0 / 5%);
-    backdrop-filter: blur(20px);
-    border: 1px solid oklch(0 0 0 / 10%);
-  }
-  .dark .glass-strong {
-    background: oklch(1 0 0 / 8%);
-    border-color: oklch(1 0 0 / 15%);
-  }
-  .glow-red {
-    box-shadow: 0 0 20px oklch(0.55 0.24 25 / 20%);
-  }
-  .dark .glow-red {
-    box-shadow: 0 0 20px oklch(0.65 0.22 25 / 30%);
-  }
-  .glow-blue {
-    box-shadow: 0 0 20px oklch(0.45 0.2 250 / 20%);
-  }
-  .dark .glow-blue {
-    box-shadow: 0 0 20px oklch(0.65 0.2 250 / 30%);
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
   }
 }
 

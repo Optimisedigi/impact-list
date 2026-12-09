@@ -4,13 +4,13 @@ import type { GrowthPhase } from "@/types";
 
 function NextPhase({ phase }: { phase: GrowthPhase | null }) {
   return (
-    <section aria-label="Next phase" className="mx-4 mt-1 border-t border-border pt-2 pb-1">
+    <section aria-label="Next phase" className="mx-3.5 mt-1 border-t border-border pt-2 pb-0.5">
       <p className="text-xs font-medium text-muted-foreground">Next phase</p>
       {phase ? (
         <>
           <p className="font-medium break-words">{phase.name}</p>
           {phase.description && (
-            <p className="text-sm text-muted-foreground line-clamp-3 whitespace-pre-line break-words">{phase.description}</p>
+            <p className="text-[12.5px] text-muted-foreground line-clamp-2 whitespace-pre-line break-words">{phase.description}</p>
           )}
           {phase.focusAreas && (
             <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2 break-words">Focus: {phase.focusAreas}</p>
@@ -41,7 +41,7 @@ export function PhaseProgressRing({
 }) {
   if (!phase) {
     return (
-      <Card className="glass py-2 gap-1">
+      <Card className="py-2.5 gap-1">
         <CardContent className="flex h-24 items-center justify-center">
           <p className="text-sm text-muted-foreground">No active 90-day goal set.</p>
         </CardContent>
@@ -70,19 +70,19 @@ export function PhaseProgressRing({
   const offset = circumference - (pct / 100) * circumference;
 
   return (
-    <Card className="glass py-2 gap-1">
-      <CardHeader className="px-4 py-0">
-        <CardTitle className="text-base">90-Day Goal Progress</CardTitle>
+    <Card className="py-2.5 gap-1">
+      <CardHeader className="px-3.5 py-0">
+        <CardTitle className="text-sm">90-day goal</CardTitle>
       </CardHeader>
-      <CardContent className="flex items-center gap-3 px-4 pb-1 pt-0">
-        <svg width="80" height="80" viewBox="0 0 100 100" className="shrink-0">
+      <CardContent className="flex items-center gap-3 px-3.5 pb-1 pt-0">
+        <svg width="56" height="56" viewBox="0 0 100 100" className="shrink-0" aria-hidden="true">
           <circle
             cx="50"
             cy="50"
             r={radius}
             fill="none"
             stroke="currentColor"
-            strokeWidth="6"
+            strokeWidth="12"
             className="text-muted"
           />
           <circle
@@ -91,24 +91,21 @@ export function PhaseProgressRing({
             r={radius}
             fill="none"
             stroke="var(--primary)"
-            strokeWidth="6"
+            strokeWidth="12"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             strokeLinecap="round"
             transform="rotate(-90 50 50)"
-            className="transition-all duration-500"
+            className="transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
           />
-          <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="fill-foreground text-sm font-bold" fontSize="16">
-            {Math.round(pct)}%
-          </text>
         </svg>
         <div className="min-w-0 flex-1">
-          <p className="font-medium break-words">{phase.name}</p>
-          <p className="text-sm text-muted-foreground">
-            {done}/{totalGoal} high-leverage tasks done
+          <p className="text-sm font-semibold break-words">{phase.name}</p>
+          <p className="text-[12.5px] text-muted-foreground">
+            <span className="font-semibold text-foreground tabular-nums">{Math.round(pct)}%</span>, {done} of {totalGoal} high-leverage tasks done
           </p>
           {phase.focusAreas && (
-            <p className="mt-0.5 text-xs text-muted-foreground line-clamp-3 break-words">{phase.focusAreas}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2 break-words" title={phase.focusAreas}>{phase.focusAreas}</p>
           )}
         </div>
       </CardContent>

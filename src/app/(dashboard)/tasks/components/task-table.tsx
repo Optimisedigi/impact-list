@@ -241,7 +241,7 @@ export function TaskTable({ tasks, clientOptions, categoryMap, categoryOptions, 
   return (
     <div className="flex flex-col gap-2 h-full min-h-0">
       {selected.size > 0 && (
-        <div className="sticky top-0 z-10 flex items-center gap-3 rounded-lg border bg-muted/50 px-4 py-2 backdrop-blur">
+        <div className="sticky top-0 z-10 flex items-center gap-3 rounded-lg border bg-muted px-4 py-2">
           <span className="text-sm font-medium">
             {selected.size} task{selected.size > 1 ? "s" : ""} selected
           </span>
@@ -362,8 +362,8 @@ export function TaskTable({ tasks, clientOptions, categoryMap, categoryOptions, 
               return [
                 groups && (
                   <TableRow key={`group-${group.key}`} className="hover:bg-transparent">
-                    <TableCell colSpan={12} className="bg-muted/40 px-2 py-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      {group.label} <span className="font-normal tabular-nums">({group.tasks.length})</span>
+                    <TableCell colSpan={12} className="bg-muted/40 px-2 py-1.5 text-[12.5px] font-semibold text-foreground">
+                      {group.label} <span className="ml-1 font-medium tabular-nums text-muted-foreground">{group.tasks.length}</span>
                     </TableCell>
                   </TableRow>
                 ),

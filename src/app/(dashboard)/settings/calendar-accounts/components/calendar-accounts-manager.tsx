@@ -148,7 +148,7 @@ export function CalendarAccountsManager({ accounts, profiles }: Props) {
             key={account.id}
             className="space-y-2 rounded-md border border-border bg-card p-4"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold">
                   {account.label}{" "}

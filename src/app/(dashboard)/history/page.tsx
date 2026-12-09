@@ -3,6 +3,7 @@ import { getAllCategories } from "@/server/actions/categories";
 import { buildCategoryMap } from "@/lib/constants";
 import { FOCUS_KINDS, type FocusKind } from "@/lib/focus-history";
 import { HistoryTimeline } from "./components/history-timeline";
+import { PageHeader } from "@/components/layout/page-header";
 
 const PAGE_SIZE = 50;
 
@@ -24,12 +25,10 @@ export default async function HistoryPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Focus history</h1>
-        <p className="text-sm text-muted-foreground">
-          Every change to your goals, weekly priorities, business context and category targets, newest first.
-        </p>
-      </div>
+      <PageHeader
+        title="Focus history"
+        description="Every change to your goals, weekly priorities, business context and targets. Newest first."
+      />
       <HistoryTimeline initial={initial} categoryLabels={categoryLabels} load={loadFocusHistory} />
     </div>
   );

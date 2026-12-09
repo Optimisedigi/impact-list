@@ -19,6 +19,7 @@ import { getAccountsWithSubscriptions } from "@/server/queries/calendar-accounts
 import { getProfiles } from "@/server/queries/calendar-profiles";
 import { getResolvedColors } from "@/server/queries/calendar-color-labels";
 import { getKimiConnectionStatus } from "@/server/actions/ai-credentials";
+import { PageHeader } from "@/components/layout/page-header";
 
 export default async function SettingsPage() {
   const [
@@ -50,15 +51,13 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">Configure growth phases and time allocation targets.</p>
-      </div>
-      <div className="flex items-center gap-2">
-        <CsvImportDialog />
-      </div>
+      <PageHeader
+        title="Settings"
+        description="What steers AI scoring, your goals and your time targets."
+        actions={<CsvImportDialog />}
+      />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <AiAuthCard status={kimiStatus} />
         <BusinessContextForm initial={bizContext} />
         <GrowthPhasesManager phases={phases} />

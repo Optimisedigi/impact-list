@@ -65,7 +65,7 @@ export function Sidebar() {
       <aside
         className={cn(
           // Base styles
-          "fixed left-0 top-0 z-40 h-screen flex-col border-r border-border bg-sidebar transition-all duration-200",
+          "fixed left-0 top-0 z-40 h-screen flex-col border-r border-border bg-sidebar transition-[width] duration-200 motion-reduce:transition-none",
           // Desktop: always visible, width based on collapsed
           "hidden md:flex",
           collapsed ? "w-14 cursor-pointer hover:bg-sidebar-accent/50" : "w-44",
@@ -74,11 +74,30 @@ export function Sidebar() {
         )}
         onClick={collapsed ? () => setCollapsed(false) : undefined}
       >
-        <div className={cn("flex h-14 items-center border-b border-border", collapsed ? "justify-center px-2" : "gap-2 px-3")}>
-          <Zap className="h-5 w-5 shrink-0 text-sidebar-foreground" />
-          {!collapsed && <span className="text-base font-semibold tracking-tight">Impact List</span>}
+        <div className={cn("flex h-14 items-center border-b border-border", collapsed ? "justify-center px-2" : "gap-2 pl-3 pr-1.5")}>
+          {(!collapsed || mobileOpen) && (
+            <>
+              <Zap className="h-5 w-5 shrink-0 text-sidebar-foreground" aria-hidden="true" />
+              <span className="text-base font-semibold tracking-tight">Impact List</span>
+            </>
+          )}
+          {/* Hidden in the mobile drawer, which has its own open/close. */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn("h-8 w-8 text-muted-foreground hover:text-foreground max-md:hidden", !collapsed && "ml-auto")}
+            onClick={(e) => {
+              e.stopPropagation();
+              setCollapsed(!collapsed);
+            }}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          </Button>
         </div>
-        <nav className="flex-1 space-y-1 px-1.5 py-3">
+        <nav aria-label="Main" className="flex-1 space-y-1 px-1.5 py-3">
           {NAV_ITEMS.map((item) => {
             const Icon = icons[item.icon];
             const isActive = pathname.startsWith(item.href);
@@ -88,6 +107,7 @@ export function Sidebar() {
                 href={item.href}
                 title={collapsed ? item.label : undefined}
                 onClick={closeMobile}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
                   collapsed ? "md:justify-center md:px-2" : "gap-2.5 px-3",
@@ -102,19 +122,11 @@ export function Sidebar() {
             );
           })}
         </nav>
-        <div className={cn("border-t border-border py-2", collapsed ? "px-1.5" : "px-3")}>
-          {!collapsed && <ThemeToggle />}
-          {/* Hide collapse button on mobile drawer */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-8 w-8 max-md:hidden", collapsed ? "mx-auto flex" : "mt-1")}
-            onClick={() => setCollapsed(!collapsed)}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          </Button>
-        </div>
+        {(!collapsed || mobileOpen) && (
+          <div className="border-t border-border px-3 py-2">
+            <ThemeToggle />
+          </div>
+        )}
       </aside>
     </>
   );

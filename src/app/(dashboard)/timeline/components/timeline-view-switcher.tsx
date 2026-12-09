@@ -4,6 +4,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { TimelineChart } from "./timeline-chart";
 import { MultitaskView } from "./multitask-view";
+import { PageHeader } from "@/components/layout/page-header";
 import type { TimelineTask } from "@/server/queries/timeline";
 import type { MultitaskColumn } from "@/server/actions/multitask-columns";
 
@@ -33,18 +34,17 @@ export function TimelineViewSwitcher({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-start justify-between gap-4 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Timeline</h1>
-          <p className="text-sm text-muted-foreground">
-            Plan major projects across weekly columns, with a today marker and a few weeks of recent context.
-          </p>
-        </div>
-        <div className="inline-flex shrink-0 rounded-lg border border-border bg-muted/30 p-1 text-sm">
+      <PageHeader
+        className="shrink-0 mb-4"
+        title="Timeline"
+        description={`${tasks.length} project${tasks.length === 1 ? "" : "s"} on the timeline`}
+        actions={
+        <div role="group" aria-label="View" className="inline-flex shrink-0 rounded-lg border border-border bg-muted/30 p-1 text-sm">
           {VIEWS.map((option) => (
             <button
               key={option.value}
               type="button"
+              aria-pressed={view === option.value}
               onClick={() => setView(option.value)}
               className={cn(
                 "rounded-md px-3 py-1.5 transition-colors",
@@ -57,7 +57,8 @@ export function TimelineViewSwitcher({
             </button>
           ))}
         </div>
-      </div>
+        }
+      />
       <div className="min-h-0 flex-1">
         {view === "timeline" ? (
           <TimelineChart tasks={tasks} allTasks={allTasks} categoryMap={categoryMap} clients={clients} />

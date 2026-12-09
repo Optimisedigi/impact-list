@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback } from "react";
+import { createContext, useContext, useState, useCallback, useSyncExternalStore } from "react";
+
+export const SIDEBAR_STORAGE_KEY = "sidebar.collapsed";
 
 type SidebarContextType = {
   collapsed: boolean;
@@ -18,10 +20,36 @@ const SidebarContext = createContext<SidebarContextType>({
   closeMobile: () => {},
 });
 
+// localStorage is the source of truth so the choice survives reloads; the
+// server and hydration render always start expanded.
+const listeners = new Set<() => void>();
+const subscribe = (onChange: () => void) => {
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
+};
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const setCollapsed = useCallback((value: boolean) => {
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, value ? "1" : "0");
+    } catch {
+      // Storage unavailable (private mode): the toggle still can't persist.
+    }
+    listeners.forEach((l) => l());
+  }, []);
   const toggleMobile = useCallback(() => setMobileOpen((prev) => !prev), []);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
 

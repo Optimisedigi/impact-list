@@ -10,6 +10,7 @@ import { TaskFilters } from "./components/task-filters";
 import { TaskForm } from "./components/task-form";
 import { ScoreButton } from "@/components/ui/score-button";
 import { HowItWorksDialog } from "./components/how-it-works-dialog";
+import { PageHeader } from "@/components/layout/page-header";
 
 export default async function TasksPage({
   searchParams,
@@ -35,25 +36,25 @@ export default async function TasksPage({
     : clients;
   const categoryMap = buildCategoryMap(dbCategories);
   const categoryOptions = buildCategoryOptions(dbCategories);
+  const openCount = tasks.filter((t) => t.status !== "done").length;
+  const inProgressCount = tasks.filter((t) => t.status === "in_progress").length;
+  const doneCount = tasks.length - openCount;
 
   return (
     <div className="flex h-[calc(100vh-3rem)] flex-col overflow-hidden">
-      <div className="shrink-0 space-y-2 sm:space-y-4 pb-2 sm:pb-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-lg sm:text-2xl font-bold tracking-tight">Tasks</h1>
-            <p className="text-sm text-muted-foreground">
-              {tasks.length} task{tasks.length !== 1 ? "s" : ""}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className="shrink-0 mb-2 sm:mb-4"
+        title="Tasks"
+        description={`${openCount} open, ${inProgressCount} in progress${doneCount > 0 ? `, ${doneCount} done` : ""}`}
+        actions={
+          <>
             <HowItWorksDialog />
             <ScoreButton />
             <TaskForm clientOptions={clientNames} categoryOptions={categoryOptions} />
-          </div>
-        </div>
-        <TaskFilters clients={clientNames} categoryOptions={categoryOptions} initialFilters={params} />
-      </div>
+          </>
+        }
+        filters={<TaskFilters clients={clientNames} categoryOptions={categoryOptions} initialFilters={params} />}
+      />
       <div className="min-h-0 flex-1 flex flex-col">
         <TaskTable
           tasks={tasks}

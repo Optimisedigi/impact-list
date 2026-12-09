@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { HoursValueLabel, RecentWeeksHoursChart } from "../hours-charts";
+import { HoursValueLabel, RecentWeeksHoursChart, peakAndLatestIndices } from "../hours-charts";
 import type { WeekHours } from "@/server/queries/daily-logs";
 
 const week = (weekCommencing: string, label: string, total: number, isCurrentWeek = false): WeekHours => ({
@@ -45,7 +45,7 @@ describe("RecentWeeksHoursChart", () => {
   it("shows the last twelve weeks on desktop, including zero-hour weeks", () => {
     mockViewport(true);
     render(<RecentWeeksHoursChart data={history} />);
-    expect(screen.getByText("Weekly Hours")).toBeInTheDocument();
+    expect(screen.getByText("Weekly hours")).toBeInTheDocument();
     const weeks = visibleWeeks();
     expect(weeks).toHaveLength(12);
     expect(weeks[0]).toBe("Week of Mar 16: 12h");
@@ -122,5 +122,24 @@ describe("HoursValueLabel", () => {
     expect(text).toHaveTextContent("0h");
     expect(text).toHaveAttribute("x", "20");
     expect(text).toHaveAttribute("y", "44");
+  });
+});
+
+describe("peakAndLatestIndices", () => {
+  it("labels only the peak and the latest bar", () => {
+    expect([...peakAndLatestIndices([12, 40, 18, 40, 9])].sort()).toEqual([1, 4]);
+  });
+
+  it("collapses to one label when the latest bar is the peak", () => {
+    expect([...peakAndLatestIndices([3, 5, 9])]).toEqual([2]);
+  });
+
+  it("treats the last bar with hours as the latest when later periods are empty", () => {
+    expect([...peakAndLatestIndices([20, 50, 30, 0, 0])].sort()).toEqual([1, 2]);
+  });
+
+  it("still labels the latest bar when every bar is zero, and nothing when empty", () => {
+    expect([...peakAndLatestIndices([0, 0, 0])]).toEqual([2]);
+    expect(peakAndLatestIndices([]).size).toBe(0);
   });
 });

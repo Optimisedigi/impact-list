@@ -72,7 +72,7 @@ export function CategoryTargetsForm({ targets, categoryOptions }: { targets: Cat
             {categoryOptions.map((cat) => (
               <div
                 key={cat.value}
-                className="h-full transition-all"
+                className="h-full transition-[width] motion-reduce:transition-none"
                 style={{
                   width: `${values[cat.value] ?? 0}%`,
                   backgroundColor: cat.color,

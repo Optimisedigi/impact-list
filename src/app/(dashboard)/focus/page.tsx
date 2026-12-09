@@ -22,6 +22,7 @@ import { FocusDndProvider } from "./components/focus-dnd-provider";
 import type { PeriodKey } from "@/server/queries/analytics";
 import { ScoreButton } from "@/components/ui/score-button";
 import { buildFocusOrder } from "@/lib/focus-rank";
+import { PageHeader } from "@/components/layout/page-header";
 
 async function fetchAllocation(period: PeriodKey) {
   "use server";
@@ -54,49 +55,50 @@ export default async function FocusPage() {
   const unnumberedWeekTasks = focusWeekTasks.filter((t) => t.unnumberedInFocus);
   const focusOrder = buildFocusOrder(topTasks, weekTasks);
   const queueTaskIds = focusOrder.ids.slice(focusOrder.topCount);
+  const nowCount = Math.min(1, topTasks.length);
+  const upNextCount = Math.max(0, topTasks.length - 1);
+  const weekCount = filteredWeekTasks.length + unnumberedWeekTasks.length;
+  const overdueCount = standaloneOverdue.length;
 
   return (
-    <div className="space-y-3 md:space-y-6 min-w-0">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg md:text-2xl font-bold tracking-tight">Focus Board</h1>
-          <p className="text-sm text-muted-foreground hidden md:block">Your daily command center. Work on what matters most.</p>
-        </div>
-        {/* Mobile only: Now label shares the heading line. */}
-        <h2 className="md:hidden shrink-0 text-sm font-medium text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-          Now
-        </h2>
-        <div className="hidden md:block">
-          <ScoreButton />
-        </div>
-      </div>
+    <div className="space-y-2.5 min-w-0">
+      <PageHeader
+        compact
+        title="Focus"
+        description={
+          <>
+            {nowCount} now, {upNextCount} up next, {weekCount} this week
+            {overdueCount > 0 && (
+              <>
+                , <span className="font-semibold text-destructive tabular-nums">{overdueCount} overdue</span>
+              </>
+            )}
+          </>
+        }
+        actions={
+          <div className="hidden md:block">
+            <ScoreButton />
+          </div>
+        }
+      />
 
       <FocusDndProvider>
-        <section aria-label="Now">
-          <h2 className="hidden md:block mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wider">Now</h2>
-          <TopTasks tasks={topTasks} overdueIds={overdueIds} queueTaskIds={queueTaskIds} />
-        </section>
-
-        {/* DOM order is the mobile order (This Week, Weekly Hours, goal, allocation).
-            On desktop the queue spans the right column and the rest stack on the left;
-            the last left row is 1fr so a tall queue doesn't open gaps between cards. */}
-        <div className="grid items-start gap-3 md:grid-cols-2 md:grid-rows-[auto_auto_1fr] md:gap-4">
-          <div className="min-w-0 md:col-start-2 md:row-span-3 md:row-start-1">
+        {/* DOM order is the phone order: Now, Up next, This week, then the side cards.
+            From lg up the side cards move into a narrow right column. */}
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-3.5">
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <TopTasks tasks={topTasks} overdueIds={overdueIds} queueTaskIds={queueTaskIds} />
             <WeekQueue tasks={filteredWeekTasks} overdueIds={overdueIds} overdueTasks={standaloneOverdue} topTaskIds={topTasks.map((t) => t.id)} topTasks={topTasks} unnumberedTasks={unnumberedWeekTasks} />
           </div>
-          <div className="min-w-0 md:col-start-1 md:row-start-3">
-            <RecentWeeksHoursChart data={weeklyHours} />
-          </div>
-          <div className="min-w-0 md:col-start-1 md:row-start-1">
+          <aside aria-label="Goal and hours" className="flex min-w-0 flex-col gap-2.5">
             <PhaseProgressRing phase={goal90} nextPhase={goalNext} tasks={scoredTasks} />
-          </div>
-          <div className="min-w-0 md:col-start-1 md:row-start-2">
             <TimeAllocationTracker
               initialData={allocation}
               targets={targets}
               fetchAllocation={fetchAllocation}
             />
-          </div>
+            <RecentWeeksHoursChart data={weeklyHours} />
+          </aside>
         </div>
       </FocusDndProvider>
 

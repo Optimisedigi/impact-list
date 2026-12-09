@@ -294,7 +294,7 @@ export function TaskRow({
     <>
       <TableRow
         data-task-id={task.id}
-        className={`group/row hidden md:table-row ${isPending ? "opacity-60" : ""} ${overdue ? "bg-red-500/5" : ""} ${selected ? "bg-primary/5" : ""} ${isHighlighted ? "animate-highlight-pulse" : ""} [&>td]:align-middle`}
+        className={`group/row hidden md:table-row ${isPending ? "opacity-60" : ""} ${selected ? "bg-primary/5" : ""} ${isHighlighted ? "animate-highlight-pulse" : ""} [&>td]:align-middle`}
       >
       <TableCell className="w-10">
         <div
@@ -499,7 +499,7 @@ export function TaskRow({
       </TableRow>
       <TableRow
         data-task-id={task.id}
-        className={`md:hidden ${isPending ? "opacity-60" : ""} ${overdue ? "bg-red-500/5" : ""} ${selected ? "bg-primary/5" : ""} ${isHighlighted ? "animate-highlight-pulse" : ""}`}
+        className={`md:hidden ${isPending ? "opacity-60" : ""} ${selected ? "bg-primary/5" : ""} ${isHighlighted ? "animate-highlight-pulse" : ""}`}
       >
         <TableCell colSpan={12} className="p-3">
           <div className="flex items-start gap-3">

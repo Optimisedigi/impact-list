@@ -32,12 +32,13 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const grid = buildYearGrid(year, events);
 
   return (
-    // Full-bleed: cancel the dashboard shell's p-3 / md:p-6 padding so the
-    // yellow year band sits flush against the top of the content area.
+    // Full-bleed: cancel the dashboard shell's padding so the header row and
+    // grid sit flush against the edges of the content area.
     <div className="-m-3 flex h-full flex-col md:-m-6">
       <div className="flex-1 overflow-hidden">
         <YearGrid
           grid={grid}
+          eventCount={events.length}
           resolvedColors={resolvedColors}
           targets={targets}
           profiles={profiles}

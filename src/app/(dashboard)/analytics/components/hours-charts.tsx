@@ -39,6 +39,32 @@ const tooltipBox: React.CSSProperties = {
   color: "var(--color-foreground)",
 };
 
+/** Bars worth a value label: the highest (first if tied) and the most recent logged one. */
+export function peakAndLatestIndices(values: number[]): Set<number> {
+  const indices = new Set<number>();
+  if (values.length === 0) return indices;
+  let peak = -1;
+  let max = 0;
+  values.forEach((v, i) => {
+    if (v > max) {
+      max = v;
+      peak = i;
+    }
+  });
+  if (peak >= 0) indices.add(peak);
+  // Charts can run into empty future periods, so "latest" is the last bar with hours.
+  const lastLogged = values.findLastIndex((v) => v > 0);
+  indices.add(lastLogged >= 0 ? lastLogged : values.length - 1);
+  return indices;
+}
+
+// Wraps a bar label so it only renders at the given indices; tooltips still give every value.
+function labelOnly(indices: Set<number>, Label: (props: Record<string, unknown>) => React.ReactElement | null) {
+  return function SelectedLabel(props: Record<string, unknown>) {
+    return indices.has(props.index as number) ? <Label {...props} /> : null;
+  };
+}
+
 function TotalLabel(props: Record<string, unknown>) {
   const { x, y, width, value } = props as {
     x: number;
@@ -67,6 +93,7 @@ export function WeeklyHoursChart({
   data: Record<string, unknown>[];
 }): React.ReactElement {
   const hasData = data.some((d) => (d.total as number) > 0);
+  const WeekLabel = labelOnly(peakAndLatestIndices(data.map((d) => (d.total as number) ?? 0)), TotalLabel);
 
   return (
     <Card>
@@ -102,7 +129,7 @@ export function WeeklyHoursChart({
               />
               <Bar dataKey="total" fill={BAR_GREEN} radius={[2, 2, 0, 0]}>
                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                <LabelList dataKey="total" content={TotalLabel as any} />
+                <LabelList dataKey="total" content={WeekLabel as any} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -138,6 +165,7 @@ export function HoursValueLabel(props: Record<string, unknown>) {
   );
 }
 
+/* ui-design: keep arrow-link — chevrons are icon-only week-step buttons with aria-labels, not arrows glued to text. */
 const DESKTOP_WINDOW_WEEKS = 12;
 const MOBILE_WINDOW_WEEKS = 6;
 /** Matches Tailwind's `md` breakpoint used by the Focus layout. */
@@ -158,21 +186,22 @@ export function RecentWeeksHoursChart({ data }: { data: WeekHours[] }): React.Re
   const average = averageCompletedWeekHours(weeks);
   const first = weeks[0];
   const last = weeks[weeks.length - 1];
+  const RecentLabel = labelOnly(peakAndLatestIndices(weeks.map((w) => w.total)), HoursValueLabel);
 
   return (
-    <Card className="glass gap-2 py-3 md:gap-6 md:py-6">
-      <CardHeader className="px-3 pb-0 md:px-6 md:pb-3">
+    <Card className="gap-1.5 py-2.5">
+      <CardHeader className="px-3.5 pb-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <CardTitle className="text-base">Weekly Hours</CardTitle>
+          <CardTitle className="text-sm">Weekly hours</CardTitle>
           {hasAnyHours && (
-            <p className="text-xs text-muted-foreground md:text-sm">
+            <p className="text-xs text-muted-foreground">
               Average weekly hours{" "}
-              <span className="font-semibold text-foreground tabular-nums md:text-base">{formatHours(average)}</span>
+              <span className="font-semibold text-foreground tabular-nums">{formatHours(average)}</span>
             </p>
           )}
         </div>
       </CardHeader>
-      <CardContent className="px-3 md:px-6">
+      <CardContent className="px-3.5">
         {!hasAnyHours ? (
           <p className="text-sm text-muted-foreground">No hours logged yet.</p>
         ) : (
@@ -184,7 +213,7 @@ export function RecentWeeksHoursChart({ data }: { data: WeekHours[] }): React.Re
                 </li>
               ))}
             </ul>
-            <div aria-hidden="true" className="h-40 md:h-[200px]">
+            <div aria-hidden="true" className="h-36 md:h-[120px]">
               {/* A positive initial size avoids Recharts' -1x-1 warning before it measures the box. */}
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 160 }}>
                 <BarChart data={weeks} margin={{ top: 20, right: 4, left: -16, bottom: 0 }}>
@@ -219,12 +248,12 @@ export function RecentWeeksHoursChart({ data }: { data: WeekHours[] }): React.Re
                     isAnimationActive={!reduceMotion}
                   >
                     {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                    <LabelList dataKey="total" content={HoursValueLabel as any} />
+                    <LabelList dataKey="total" content={RecentLabel as any} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 md:mt-2">
+            <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
               <Button
                 variant="ghost"
                 size="icon"
@@ -287,6 +316,7 @@ function buildTwelveMonthWindow(
 
 export function MonthlyHoursChart({ data }: { data: { month: string; total: number }[] }): React.ReactElement {
   const windowed = buildTwelveMonthWindow(data);
+  const MonthLabel = labelOnly(peakAndLatestIndices(windowed.map((m) => m.total)), TotalLabel);
   return (
     <Card>
       <CardHeader>
@@ -318,7 +348,7 @@ export function MonthlyHoursChart({ data }: { data: { month: string; total: numb
               />
               <Bar dataKey="total" fill="hsl(240 80% 65%)" radius={[2, 2, 0, 0]}>
                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                <LabelList dataKey="total" content={TotalLabel as any} />
+                <LabelList dataKey="total" content={MonthLabel as any} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>

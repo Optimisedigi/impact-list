@@ -45,12 +45,12 @@ export function DashboardShell({
         </div>
       </div>
       <main
-        className="min-h-screen p-3 transition-all duration-200 md:py-6 md:px-4 overflow-x-hidden"
+        className="min-h-screen p-3 md:py-6 md:px-4 overflow-x-hidden"
         style={
           { "--sidebar-width": collapsed ? "3.5rem" : "11rem" } as React.CSSProperties
         }
       >
-        <div className="min-w-0 md:ml-[var(--sidebar-width)] md:transition-[margin] md:duration-200">
+        <div className="min-w-0 md:ml-[var(--sidebar-width)] md:transition-[margin] md:duration-200 motion-reduce:transition-none">
           {desktopBanner && (
             <div className="hidden md:block">{desktopBanner}</div>
           )}

@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ProfileWithColor } from "@/server/queries/calendar-profiles";
-import { foregroundColor } from "@/lib/calendar/contrast";
 import { useHydrated } from "@/lib/use-hydrated";
+import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "calendar.filterOverrides";
 
@@ -11,6 +11,7 @@ interface ProfileFilterProps {
   profiles: ProfileWithColor[];
   hiddenIds: Set<number>;
   onToggle: (profileId: number) => void;
+  className?: string;
 }
 
 interface Overrides {
@@ -96,36 +97,31 @@ export function useHiddenProfiles(profiles: ProfileWithColor[]) {
   return [hiddenIds, toggle] as const;
 }
 
-export function ProfileFilter({ profiles, hiddenIds, onToggle }: ProfileFilterProps) {
+export function ProfileFilter({ profiles, hiddenIds, onToggle, className }: ProfileFilterProps) {
   if (profiles.length <= 1) return null;
   return (
-    <div className="flex flex-wrap items-center justify-center gap-1 border-t border-border bg-background px-2 py-1">
-      <span className="hidden text-[10px] uppercase tracking-wide text-muted-foreground sm:inline">
-        Show:
-      </span>
+    <div role="group" aria-label="Calendars shown" className={cn("flex flex-wrap items-center gap-1.5", className)}>
       {profiles.map((p) => {
         const visible = !hiddenIds.has(p.id);
-        const fg = foregroundColor(p.colorValue);
         return (
           <button
             key={p.id}
             type="button"
+            aria-pressed={visible}
             onClick={() => onToggle(p.id)}
-            className="inline-flex items-center justify-center gap-1 rounded-full border border-border px-2 py-px text-[11px] leading-none transition"
-            style={{
-              background: visible ? p.colorValue : "transparent",
-              opacity: visible ? 1 : 0.45,
-              color: visible ? fg : "var(--foreground)",
-            }}
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              visible
+                ? "bg-muted font-semibold text-foreground"
+                : "bg-card text-muted-foreground line-through decoration-muted-foreground/60 hover:text-foreground",
+            )}
             title={visible ? `Hide ${p.name}` : `Show ${p.name}`}
           >
-            {!visible && (
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ background: p.colorValue }}
-                aria-hidden="true"
-              />
-            )}
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ background: p.colorValue, opacity: visible ? 1 : 0.5 }}
+              aria-hidden="true"
+            />
             <span>{p.name}</span>
           </button>
         );

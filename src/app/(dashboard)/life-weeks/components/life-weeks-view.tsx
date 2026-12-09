@@ -8,6 +8,7 @@ import { Check, ChevronDown, Expand, Shrink } from "lucide-react";
 import { saveLifeWeeksSettings, type LifeWeeksSettingsData } from "@/server/actions/life-weeks";
 import { buildLifeWeeksGrid } from "@/lib/life-weeks";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/layout/page-header";
 
 const DECADES = [
   "#cdc4e4",
@@ -29,7 +30,7 @@ const fmtDate = (d: Date) =>
 function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 bg-card p-3">
-      <div className="text-[11px] uppercase tracking-[0.09em] text-muted-foreground">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="text-base font-medium sm:text-lg">{value}</div>
       {sub && <div className="text-[13px] text-muted-foreground">{sub}</div>}
     </div>
@@ -104,16 +105,16 @@ export function LifeWeeksView({ initial }: { initial: LifeWeeksSettingsData | nu
 
   return (
     <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-2.5 p-4 md:p-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-[260px] flex-1 flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">My life in weeks</h1>
-          <p className="text-[15px] text-muted-foreground">
-            Every week of your life, one square each. Filled squares are weeks already lived — each
-            decade has its own colour.
-          </p>
-        </div>
-
-        <div className="w-full rounded-2xl border bg-card md:w-auto">
+      <PageHeader
+        title="Life in weeks"
+        description={
+          settings && stats
+            ? `Week ${stats.weekOfYear} of ${stats.today.getFullYear()}. Born ${fmtDate(stats.birth)}, planning to age ${settings.lifeExpectancyYears}.`
+            : "Every week of your life, one square each. Filled squares are weeks already lived."
+        }
+        actionsClassName="w-full md:w-auto"
+        actions={
+        <div className="w-full rounded-xl border bg-card md:w-auto">
           <button
             type="button"
             className="flex w-full items-center justify-between gap-3 rounded-2xl p-3 text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:hidden"
@@ -186,7 +187,8 @@ export function LifeWeeksView({ initial }: { initial: LifeWeeksSettingsData | nu
             {error && <p className="w-full text-xs text-destructive">{error}</p>}
           </div>
         </div>
-      </div>
+        }
+      />
 
       {grid && stats && (
         <>
@@ -210,7 +212,7 @@ export function LifeWeeksView({ initial }: { initial: LifeWeeksSettingsData | nu
               sub={`of ${grid.totalWeeks.toLocaleString()} in total`}
             />
             <div className="flex min-w-0 flex-col gap-1.5 bg-card p-3">
-              <div className="text-[11px] uppercase tracking-[0.09em] text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 If I live to {stats.years}
               </div>
               <div className="text-base font-medium sm:text-lg">
@@ -218,7 +220,7 @@ export function LifeWeeksView({ initial }: { initial: LifeWeeksSettingsData | nu
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full bg-[#4a86c8]"
+                  className="h-full rounded-full bg-primary"
                   style={{ width: `${Math.min(100, stats.pct)}%` }}
                 />
               </div>
@@ -275,7 +277,7 @@ export function LifeWeeksView({ initial }: { initial: LifeWeeksSettingsData | nu
 
             <div className={cn("flex gap-2.5", compact ? "w-full justify-center" : "w-max")}>
               <div className={cn("flex items-center justify-center", compact ? "pt-0" : "pt-5")}>
-                <span className="text-[11px] uppercase tracking-[0.09em] text-muted-foreground [writing-mode:vertical-rl] rotate-180">
+                <span className="text-xs text-muted-foreground [writing-mode:vertical-rl] rotate-180">
                   Age
                 </span>
               </div>
@@ -283,7 +285,7 @@ export function LifeWeeksView({ initial }: { initial: LifeWeeksSettingsData | nu
               <div className={cn("flex flex-col", !compact && "gap-px")}>
                 <div
                   className={cn(
-                    "pb-2 pl-[30px] text-center text-[11px] uppercase tracking-[0.09em] text-muted-foreground",
+                    "pb-2 pl-[30px] text-center text-xs text-muted-foreground",
                     compact && "hidden",
                   )}
                 >

@@ -1,5 +1,5 @@
 import type { Task } from "@/types";
-import { getWeekBounds } from "./time-utils";
+import { getWeekBounds, todayLocalISO } from "./time-utils";
 
 export type FocusBoardCandidate = Pick<
   Task,
@@ -27,4 +27,24 @@ export function isOnFocusBoard(
   if (task.toComplete === "today" || task.toComplete === "this_week") return true;
   if (!task.deadline) return false;
   return task.deadline >= weekBounds.start.slice(0, 10) && task.deadline <= weekBounds.end.slice(0, 10);
+}
+
+function isoDayNumber(iso: string): number {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+}
+
+/** Whole days a deadline has passed (0 when not late or no deadline). */
+export function daysLate(deadline: string | null | undefined, today: string = todayLocalISO()): number {
+  if (!deadline) return 0;
+  return Math.max(0, isoDayNumber(today) - isoDayNumber(deadline));
+}
+
+/** "14 Nov, 25 days late", or null when the deadline hasn't passed. */
+export function lateLabel(deadline: string | null | undefined, today: string = todayLocalISO()): string | null {
+  const days = daysLate(deadline, today);
+  if (!deadline || days === 0) return null;
+  const [y, m, d] = deadline.slice(0, 10).split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  return `${date}, ${days} day${days === 1 ? "" : "s"} late`;
 }

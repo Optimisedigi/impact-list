@@ -33,6 +33,7 @@ import { HoursStats } from "./components/hours-stats";
 import { WeeklyHoursChart, MonthlyHoursChart } from "./components/hours-charts";
 import { DailyLogList } from "./components/daily-log-list";
 import { averageOfTotals } from "@/lib/weekly-hours";
+import { PageHeader } from "@/components/layout/page-header";
 
 function localISO(date: Date): string {
   const y = date.getFullYear();
@@ -98,10 +99,14 @@ export default async function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
-        <p className="text-sm text-muted-foreground">Track your time allocation, completions, and leverage trends.</p>
-      </div>
+      <PageHeader
+        title="Analytics"
+        description={
+          hoursSinceDate
+            ? `Since ${new Date(`${hoursSinceDate.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ${loggedWeeks} week${loggedWeeks === 1 ? "" : "s"} logged`
+            : "No hours logged yet"
+        }
+      />
 
       <WeeklyHoursChart data={hoursWeekly} />
 

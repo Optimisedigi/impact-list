@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   ScatterChart,
   Scatter,
@@ -30,6 +31,8 @@ interface BubbleData {
   leverageScore: number | null;
   estimatedHours: number | null;
   hasHours: boolean;
+  /** 1–5 for the top five by leverage; those get a number instead of a name. */
+  rank?: number;
 }
 
 // Progressive axis mapping: gaps increase as values grow (2, 3, 4... units of space).
@@ -102,55 +105,18 @@ function resolveOverlaps(bubbles: BubbleData[], chartPx: number, maxIter = 40): 
   return result;
 }
 
-// Word wrap for bubble text
-function wrapText(text: string, maxCharsPerLine: number): string[] {
-  const words = text.split(" ");
-  const lines: string[] = [];
-  let current = "";
-  for (const word of words) {
-    if (current.length + word.length + 1 <= maxCharsPerLine) {
-      current = current ? current + " " + word : word;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
-}
-
 function BubbleShape(props: Record<string, unknown>) {
   const { cx, cy, payload } = props as { cx: number; cy: number; payload: BubbleData };
   const r = payload.radius;
   const lev = payload.leverageScore ?? 1;
   const cat = DEFAULT_CATEGORIES[payload.category as CategoryKey];
-  const color = cat?.color ?? "#888";
-  // Higher leverage = more visually prominent
-  const fillOpacity = 0.35 + (lev / 10) * 0.5; // 0.35 → 0.85
-  const strokeW = lev >= 8 ? 3 : 2;
-
-  // Text fitting - scale font with bubble size
-  const fontSize = Math.min(13, Math.max(8, r / 4.5));
-  const charsPerLine = Math.max(3, Math.floor((r * 1.5) / (fontSize * 0.55)));
-  const lineHeight = fontSize * 1.2;
-  const maxLines = Math.max(1, Math.floor((r * 1.5) / lineHeight));
-  const showText = r >= 18;
-
-  let lines: string[] = [];
-  if (showText) {
-    const allLines = wrapText(payload.name, charsPerLine);
-    lines = allLines.slice(0, maxLines);
-    if (allLines.length > maxLines) {
-      const last = lines[lines.length - 1];
-      if (last.length > 3) lines[lines.length - 1] = last.slice(0, last.length - 2) + "…";
-    }
-  }
-
-  const textBlockHeight = lines.length * lineHeight;
-  const textStartY = cy - textBlockHeight / 2 + fontSize * 0.4;
+  const color = cat?.color ?? "var(--color-muted-foreground)";
+  // Numbered bubbles are near-solid so the white number reads; the rest stay light.
+  const fillOpacity = payload.rank ? 0.9 : 0.2 + (lev / 10) * 0.3;
 
   return (
     <g style={{ cursor: "pointer" }}>
+      <title>{payload.name}</title>
       <circle
         cx={cx}
         cy={cy}
@@ -158,7 +124,7 @@ function BubbleShape(props: Record<string, unknown>) {
         fill={color}
         fillOpacity={fillOpacity}
         stroke={color}
-        strokeWidth={strokeW}
+        strokeWidth={payload.rank ? 2 : 1.5}
         strokeOpacity={0.85}
       />
       {!payload.hasHours && (
@@ -172,21 +138,20 @@ function BubbleShape(props: Record<string, unknown>) {
           strokeDasharray="3 3"
         />
       )}
-      {showText && lines.map((line, i) => (
+      {payload.rank && (
         <text
-          key={i}
           x={cx}
-          y={textStartY + i * lineHeight}
+          y={cy}
           textAnchor="middle"
           dominantBaseline="central"
           fill="white"
-          fontSize={fontSize}
-          fontWeight={lev >= 7 ? "700" : "500"}
+          fontSize={Math.min(20, Math.max(12, r / 2.5))}
+          fontWeight="700"
           style={{ pointerEvents: "none" }}
         >
-          {line}
+          {payload.rank}
         </text>
-      ))}
+      )}
     </g>
   );
 }
@@ -247,7 +212,14 @@ export function MatrixChart({ tasks }: { tasks: Task[] }) {
   });
 
   // Resolve overlapping bubbles (estimate ~700px as typical chart width)
-  const data = resolveOverlaps(rawData, 700);
+  const top = [...filteredTasks]
+    .sort((a, b) => (b.leverageScore ?? 0) - (a.leverageScore ?? 0) || (b.priorityScore ?? 0) - (a.priorityScore ?? 0))
+    .slice(0, 5);
+  const rankById = new Map(top.map((t, i) => [t.id, i + 1]));
+  const data = resolveOverlaps(
+    rawData.map((d) => ({ ...d, rank: rankById.get(d.id) })),
+    700
+  );
 
   if (data.length === 0) {
     return (
@@ -262,7 +234,7 @@ export function MatrixChart({ tasks }: { tasks: Task[] }) {
   const allCategories = [...new Set(scoredTasks.map((t) => t.category))];
   const legendItems = allCategories.map((key) => {
     const cat = DEFAULT_CATEGORIES[key as CategoryKey];
-    return { key, label: cat?.label ?? key, color: cat?.color ?? "#888" };
+    return { key, label: cat?.label ?? key, color: cat?.color ?? "var(--color-muted-foreground)" };
   });
 
   return (
@@ -276,7 +248,7 @@ export function MatrixChart({ tasks }: { tasks: Task[] }) {
             <button
               key={item.key}
               onClick={() => setActiveCategory(isActive ? null : item.key)}
-              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition-all border ${
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition-[opacity,background-color,border-color] border ${
                 isActive
                   ? "border-current font-medium"
                   : isDimmed
@@ -302,21 +274,24 @@ export function MatrixChart({ tasks }: { tasks: Task[] }) {
           </button>
         )}
         <div className="flex items-center gap-3 ml-auto text-xs text-muted-foreground">
-          <span>Bubble size = leverage score</span>
+          <span>Bigger bubble, more leverage. Numbers mark the top 5.</span>
           <span className="flex items-center gap-1">
             <svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" /></svg>
             No est. hours
           </span>
         </div>
-        {unscoredCount > 0 && (
-          <span className="text-xs text-muted-foreground">
-            {unscoredCount} unscored task{unscoredCount > 1 ? "s" : ""} hidden
-          </span>
-        )}
       </div>
 
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
       {/* Wide rectangle chart - fills available space */}
-      <div className="flex-1 min-h-0">
+      <div className="relative min-h-[360px] flex-1 lg:min-h-0">
+        {/* Quadrant names sit in the plot-area corners (offsets match the chart margins). */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-xs font-semibold text-muted-foreground">
+          <span className="absolute left-[73px] top-[46px]">Major projects</span>
+          <span className="absolute right-[58px] top-[46px]">Quick wins</span>
+          <span className="absolute bottom-[86px] left-[73px]">Avoid</span>
+          <span className="absolute bottom-[86px] right-[58px]">Fill-ins</span>
+        </div>
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 40, right: 50, bottom: 60, left: 65 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -336,10 +311,10 @@ export function MatrixChart({ tasks }: { tasks: Task[] }) {
               tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }}
             >
               <Label
-                value="EFFORT"
+                value="Effort (estimated hours)"
                 position="bottom"
                 offset={30}
-                style={{ fill: "var(--color-foreground)", fontSize: 14, fontWeight: 700 }}
+                style={{ fill: "var(--color-muted-foreground)", fontSize: 12, fontWeight: 600 }}
               />
             </XAxis>
             <YAxis
@@ -357,11 +332,11 @@ export function MatrixChart({ tasks }: { tasks: Task[] }) {
               tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }}
             >
               <Label
-                value="IMPACT"
+                value="Impact (leverage)"
                 angle={-90}
                 position="insideLeft"
                 offset={-25}
-                style={{ fill: "var(--color-foreground)", fontSize: 14, fontWeight: 700, textAnchor: "middle" }}
+                style={{ fill: "var(--color-muted-foreground)", fontSize: 12, fontWeight: 600, textAnchor: "middle" }}
               />
             </YAxis>
 
@@ -394,21 +369,29 @@ export function MatrixChart({ tasks }: { tasks: Task[] }) {
 
             <Scatter data={data} shape={<BubbleShape />} onClick={(entry: { payload?: BubbleData }) => { if (entry?.payload?.id) router.push(`/tasks?highlight=${entry.payload.id}`); }} />
 
-            {/* Quadrant labels - positioned using data coordinates so they stay inside the plot area */}
-            <ReferenceLine y={progressiveScale(8, 10)} stroke="none" ifOverflow="extendDomain">
-              <Label value="Quick Wins" position="insideRight" offset={10} style={{ fill: "var(--color-muted-foreground)", opacity: 0.25, fontSize: 15, fontWeight: 700 }} />
-            </ReferenceLine>
-            <ReferenceLine y={progressiveScale(8, 10)} stroke="none" ifOverflow="extendDomain">
-              <Label value="Major Projects" position="insideLeft" offset={10} style={{ fill: "var(--color-muted-foreground)", opacity: 0.25, fontSize: 15, fontWeight: 700 }} />
-            </ReferenceLine>
-            <ReferenceLine y={progressiveScale(2, 10)} stroke="none" ifOverflow="extendDomain">
-              <Label value="Fill-ins" position="insideRight" offset={10} style={{ fill: "var(--color-muted-foreground)", opacity: 0.25, fontSize: 15, fontWeight: 700 }} />
-            </ReferenceLine>
-            <ReferenceLine y={progressiveScale(2, 10)} stroke="none" ifOverflow="extendDomain">
-              <Label value="Avoid" position="insideLeft" offset={10} style={{ fill: "var(--color-muted-foreground)", opacity: 0.25, fontSize: 15, fontWeight: 700 }} />
-            </ReferenceLine>
           </ScatterChart>
         </ResponsiveContainer>
+      </div>
+
+      <section aria-labelledby="matrix-top5" className="shrink-0 rounded-lg border bg-card px-3.5 py-2.5 text-card-foreground lg:w-72 lg:self-start">
+        <h2 id="matrix-top5" className="text-sm font-semibold">Top 5 by leverage</h2>
+        <ol className="mt-1">
+          {top.map((t, i) => {
+            const cat = DEFAULT_CATEGORIES[t.category as CategoryKey];
+            return (
+              <li key={t.id} className="flex items-start gap-2.5 border-b border-border py-2 text-[13px] last:border-b-0">
+                <span className="w-4 shrink-0 text-right text-xs font-semibold text-muted-foreground tabular-nums">{i + 1}</span>
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cat?.color ?? "var(--color-muted-foreground)" }} aria-hidden="true" />
+                <Link href={`/tasks?highlight=${t.id}`} className="min-w-0 flex-1 break-words hover:underline">
+                  {t.title}
+                </Link>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t.leverageScore}/10</span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-1 text-xs text-muted-foreground">Hover any bubble for its name.</p>
+      </section>
       </div>
     </div>
   );

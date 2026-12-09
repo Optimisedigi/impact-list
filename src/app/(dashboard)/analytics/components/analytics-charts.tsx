@@ -21,7 +21,6 @@ import {
   Bar,
   ReferenceLine,
   Label,
-  LabelList,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -54,31 +53,6 @@ const tooltipBox: React.CSSProperties = {
 const chartTooltipStyle = {
   contentStyle: tooltipBox,
 };
-
-// Custom label renderer for stacked bar segments - only show if segment is tall enough
-function StackedBarLabel(props: Record<string, unknown>) {
-  const { x, y, width, height, value } = props as {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    value: number;
-  };
-  if (!value || value === 0 || height < 18) return null;
-  return (
-    <text
-      x={x + width / 2}
-      y={y + height / 2}
-      fill="white"
-      fontSize={10}
-      fontWeight={600}
-      textAnchor="middle"
-      dominantBaseline="central"
-    >
-      {value}%
-    </text>
-  );
-}
 
 export function AllocationTrend({ data, targets }: { data: Record<string, unknown>[]; targets: CategoryTarget[] }) {
   return (
@@ -307,10 +281,7 @@ export function CategoryPercentageChart({ data }: { data: Record<string, unknown
                     fill={cat.color}
                     name={cat.label}
                     radius={[0, 0, 0, 0]}
-                  >
-                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                    <LabelList dataKey={key} content={StackedBarLabel as any} />
-                  </Bar>
+                  />
                 ))}
               </BarChart>
             </ResponsiveContainer>

@@ -81,6 +81,14 @@ function daysRemainingLabel(end: Date): string {
   return `${days}d left`;
 }
 
+/** "Ended 11 Sep, 12 weeks ago" for projects that finished before the visible window. */
+export function endedLabel(end: Date, today: Date = new Date()): string {
+  const days = Math.max(0, differenceInCalendarDays(today, end));
+  const weeks = Math.floor(days / 7);
+  const ago = weeks >= 1 ? `${weeks} week${weeks === 1 ? "" : "s"} ago` : `${days} day${days === 1 ? "" : "s"} ago`;
+  return `Ended ${format(end, "d MMM")}, ${ago}`;
+}
+
 export function TimelineChart({ tasks, allTasks, categoryMap, clients }: TimelineChartProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -218,7 +226,8 @@ export function TimelineChart({ tasks, allTasks, categoryMap, clients }: Timelin
         </div>
         <div className="space-y-1 text-right">
           <p className="text-sm text-muted-foreground">
-            {filteredTasks.length} project{filteredTasks.length === 1 ? "" : "s"} · {format(startWeek, "d MMM")} – {format(addWeeks(startWeek, weeks.length), "d MMM yyyy")}
+            {filteredTasks.length !== tasks.length && `${filteredTasks.length} shown, `}
+            {format(startWeek, "d MMM")} to {format(addWeeks(startWeek, weeks.length), "d MMM yyyy")}
           </p>
           {actionError && <p className="text-xs text-destructive">{actionError}</p>}
         </div>
@@ -227,7 +236,7 @@ export function TimelineChart({ tasks, allTasks, categoryMap, clients }: Timelin
       <div className="min-h-0 flex-1 overflow-auto">
         <div style={{ minWidth: gutterWidthPx + gridWidth }}>
           <div className="sticky top-0 z-20 grid border-b bg-card" style={{ gridTemplateColumns: `${gutterWidthPx}px ${gridWidth}px` }}>
-            <div className="sticky left-0 z-30 border-r bg-card p-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="sticky left-0 z-30 border-r bg-card p-3 text-xs font-semibold text-muted-foreground">
               Project
             </div>
             <div className="relative bg-card">
@@ -272,6 +281,7 @@ export function TimelineChart({ tasks, allTasks, categoryMap, clients }: Timelin
               const end = safeTaskEnd(task);
               const geometry = barGeometry(start, task.timelineEnd, startWeek, weeks.length);
               const remaining = daysRemainingLabel(end);
+              const endedBeforeWindow = end < startWeek;
               return (
                 <div
                   key={task.id}
@@ -288,7 +298,7 @@ export function TimelineChart({ tasks, allTasks, categoryMap, clients }: Timelin
                         {task.title}
                       </button>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {task.client || "No client"} · {category.label}
+                        {task.client || "No client"}, {category.label}
                       </span>
                     </span>
                     <button
@@ -301,12 +311,22 @@ export function TimelineChart({ tasks, allTasks, categoryMap, clients }: Timelin
                     </button>
                   </div>
                   <div className="relative" style={{ backgroundImage: "linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px)", backgroundSize: `${weekWidthPx}px 100%` }}>
+                    {endedBeforeWindow ? (
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/tasks/${task.id}`)}
+                      title={`${task.title}: ${formatDateShort(task.timelineStart)} – ${formatDateShort(end.toISOString())}`}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      {endedLabel(end)}
+                    </button>
+                    ) : (
                     <button
                       type="button"
                       onClick={() => router.push(`/tasks/${task.id}`)}
                       title={`${task.title}: ${formatDateShort(task.timelineStart)} – ${formatDateShort(end.toISOString())} · ${remaining}`}
                       className={cn(
-                        "absolute top-1/2 h-8 -translate-y-1/2 rounded-full px-3 text-left text-xs font-medium text-white shadow-sm transition hover:brightness-110",
+                        "absolute top-1/2 h-8 -translate-y-1/2 rounded-full px-3 text-left text-xs font-medium text-white transition-[filter] hover:brightness-110",
                         task.status === "done" && "opacity-55"
                       )}
                       style={{
@@ -317,6 +337,7 @@ export function TimelineChart({ tasks, allTasks, categoryMap, clients }: Timelin
                     >
                       <span className="block truncate text-center">{remaining}</span>
                     </button>
+                    )}
                     <Button
                       type="button"
                       variant="ghost"
