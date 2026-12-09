@@ -6,6 +6,7 @@ import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { ensureBaseline, recordFocusHistory } from "./focus-history";
 import { goalSnapshot } from "@/lib/focus-history";
+import { isGoalTimeframe } from "@/lib/goals";
 
 export async function createPhase(data: {
   name: string;
@@ -20,7 +21,7 @@ export async function createPhase(data: {
       name: data.name,
       description: data.description || null,
       focusAreas: data.focusAreas || null,
-      timeframe: (data.timeframe as "90_day" | "180_day") || "90_day",
+      timeframe: isGoalTimeframe(data.timeframe) ? data.timeframe : "90_day",
     })
     .returning();
   if (result[0]) await recordFocusHistory("goal", String(result[0].id), "created", goalSnapshot(result[0]));
@@ -34,7 +35,7 @@ export async function updatePhase(
 ) {
   const { timeframe, ...rest } = data;
   const updates: Record<string, unknown> = { ...rest };
-  if (timeframe) updates.timeframe = timeframe;
+  if (isGoalTimeframe(timeframe)) updates.timeframe = timeframe;
   await ensureBaseline("goal");
   const result = await db
     .update(growthPhases)

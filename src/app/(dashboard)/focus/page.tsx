@@ -29,7 +29,7 @@ async function fetchAllocation(period: PeriodKey) {
 }
 
 export default async function FocusPage() {
-  const [topTasks, overdueTasks, weekTasks, allocation, { goal90 }, scoredTasks, targets, removedTasks, weeklyHours] =
+  const [topTasks, overdueTasks, weekTasks, allocation, { goal90, goalNext }, scoredTasks, targets, removedTasks, weeklyHours] =
     await Promise.all([
       getTopTasksByLeverage(3),
       getOverdueTasks(),
@@ -82,13 +82,13 @@ export default async function FocusPage() {
             the last left row is 1fr so a tall queue doesn't open gaps between cards. */}
         <div className="grid items-start gap-3 md:grid-cols-2 md:grid-rows-[auto_auto_1fr] md:gap-4">
           <div className="min-w-0 md:col-start-2 md:row-span-3 md:row-start-1">
-            <WeekQueue tasks={filteredWeekTasks} overdueIds={overdueIds} overdueTasks={standaloneOverdue} topTaskIds={topTasks.map((t) => t.id)} unnumberedTasks={unnumberedWeekTasks} />
+            <WeekQueue tasks={filteredWeekTasks} overdueIds={overdueIds} overdueTasks={standaloneOverdue} topTaskIds={topTasks.map((t) => t.id)} topTasks={topTasks} unnumberedTasks={unnumberedWeekTasks} />
           </div>
           <div className="min-w-0 md:col-start-1 md:row-start-3">
             <RecentWeeksHoursChart data={weeklyHours} />
           </div>
           <div className="min-w-0 md:col-start-1 md:row-start-1">
-            <PhaseProgressRing phase={goal90} tasks={scoredTasks} />
+            <PhaseProgressRing phase={goal90} nextPhase={goalNext} tasks={scoredTasks} />
           </div>
           <div className="min-w-0 md:col-start-1 md:row-start-2">
             <TimeAllocationTracker

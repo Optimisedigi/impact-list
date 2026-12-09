@@ -103,7 +103,7 @@ function formatField(kind: FocusKind, field: string, value: unknown): string | n
   if (value === null || value === undefined || value === "") return null;
   if (kind === "goal" && field === "isActive") return value ? "Active" : "Inactive";
   if (kind === "goal" && field === "timeframe") {
-    return value === "180_day" ? "180 days" : value === "90_day" ? "90 days" : String(value);
+    return value === "180_day" ? "180 days" : value === "90_day" ? "90 days" : value === "next_phase" ? "Next phase" : String(value);
   }
   return String(value);
 }

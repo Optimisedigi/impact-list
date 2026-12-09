@@ -26,11 +26,12 @@ vi.mock('drizzle-orm', () => ({
   eq: vi.fn((col, val) => ({ _op: 'eq', col, val })),
   and: vi.fn((...args: unknown[]) => ({ _op: 'and', args })),
   asc: vi.fn((col) => ({ _op: 'asc', col })),
+  ne: vi.fn((col, val) => ({ _op: 'ne', col, val })),
 }))
 
 import { getActivePhase, getActiveGoals, getAllPhases } from '../growth-phases'
 import { growthPhases } from '@/db/schema'
-import { eq, asc } from 'drizzle-orm'
+import { eq, asc, ne } from 'drizzle-orm'
 
 describe('growth-phases queries', () => {
   beforeEach(() => {
@@ -56,6 +57,12 @@ describe('growth-phases queries', () => {
       await getActivePhase()
 
       expect(mockLimit).toHaveBeenCalledWith(1)
+    })
+
+    it('never picks the next phase as the current phase', async () => {
+      await getActivePhase()
+
+      expect(ne).toHaveBeenCalledWith(growthPhases.timeframe, 'next_phase')
     })
 
     it('returns the first active phase', async () => {
@@ -93,7 +100,18 @@ describe('growth-phases queries', () => {
 
       const result = await getActiveGoals()
 
-      expect(result).toEqual({ goal90, goal180 })
+      expect(result).toEqual({ goal90, goal180, goalNext: null })
+    })
+
+    it('returns the active next phase as goalNext', async () => {
+      const goal90 = { id: 1, timeframe: '90_day', isActive: true }
+      const goalNext = { id: 3, timeframe: 'next_phase', isActive: true }
+      mockOrderBy.mockResolvedValueOnce([goal90, goalNext])
+
+      const result = await getActiveGoals()
+
+      expect(result.goalNext).toEqual(goalNext)
+      expect(result.goal90).toEqual(goal90)
     })
 
     it('returns null for goal90 when no 90_day phase exists', async () => {
@@ -121,7 +139,7 @@ describe('growth-phases queries', () => {
 
       const result = await getActiveGoals()
 
-      expect(result).toEqual({ goal90: null, goal180: null })
+      expect(result).toEqual({ goal90: null, goal180: null, goalNext: null })
     })
   })
 

@@ -9,16 +9,36 @@ import type { Task } from "@/types";
 
 const CATEGORY_OPTIONS = buildCategoryOptions();
 
-export function QuickAddTask({ tasks }: { tasks: Task[] }) {
+type BoardTask = Pick<Task, "id" | "title">;
+
+const short = (title: string) => (title.length > 24 ? `${title.slice(0, 24)}…` : title);
+
+// Positions count across the whole board: top cards (#1 Now, then Up next), then This Week.
+export function boardPositionOptions(topTasks: BoardTask[], tasks: BoardTask[]) {
+  const top = topTasks.map((t, i) => ({
+    value: i,
+    label: `#${i + 1} ${i === 0 ? "Now" : "Up next"}, before “${short(t.title)}”`,
+  }));
+  const week = tasks.map((t, j) => ({
+    value: topTasks.length + j,
+    label: `#${topTasks.length + j + 1}, before “${short(t.title)}”`,
+  }));
+  const end = topTasks.length + tasks.length;
+  week.push({ value: end, label: end === 0 ? "#1 Now" : `#${end + 1}, bottom of this week` });
+  return { top, week, end };
+}
+
+export function QuickAddTask({ tasks, topTasks = [] }: { tasks: Task[]; topTasks?: BoardTask[] }) {
+  const { top, week, end } = boardPositionOptions(topTasks, tasks);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState(CATEGORY_OPTIONS[0]?.value ?? "admin");
-  const [position, setPosition] = useState(tasks.length);
+  const [position, setPosition] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Clamp in case the list shrank since the position was chosen
-  const clampedPosition = Math.min(position, tasks.length);
+  // Default to the bottom; clamp in case the board shrank since a position was chosen
+  const clampedPosition = Math.min(position ?? end, end);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -26,7 +46,7 @@ export function QuickAddTask({ tasks }: { tasks: Task[] }) {
 
   function reset() {
     setTitle("");
-    setPosition(tasks.length);
+    setPosition(null);
     setOpen(false);
   }
 
@@ -39,6 +59,7 @@ export function QuickAddTask({ tasks }: { tasks: Task[] }) {
         category,
         position: clampedPosition,
         existingIds: tasks.map((t) => t.id),
+        topIds: topTasks.map((t) => t.id),
       });
       reset();
     });
@@ -64,6 +85,7 @@ export function QuickAddTask({ tasks }: { tasks: Task[] }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Task title…"
+        aria-label="Task title"
         disabled={isPending}
         className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-ring"
         onKeyDown={(e) => {
@@ -77,6 +99,7 @@ export function QuickAddTask({ tasks }: { tasks: Task[] }) {
         disabled={isPending}
         className="rounded border border-border bg-background px-1.5 py-1 text-xs outline-none focus:ring-1 focus:ring-ring"
         title="Category"
+        aria-label="Category"
       >
         {CATEGORY_OPTIONS.map((c) => (
           <option key={c.value} value={c.value}>
@@ -88,21 +111,27 @@ export function QuickAddTask({ tasks }: { tasks: Task[] }) {
         value={clampedPosition}
         onChange={(e) => setPosition(Number(e.target.value))}
         disabled={isPending}
-        className="max-w-36 rounded border border-border bg-background px-1.5 py-1 text-xs outline-none focus:ring-1 focus:ring-ring"
-        title="Position in list"
+        className="max-w-52 rounded border border-border bg-background px-1.5 py-1 text-xs outline-none focus:ring-1 focus:ring-ring"
+        title="Position on the board"
+        aria-label="Position on the board"
       >
-        {tasks.length > 0 && <option value={0}>Top of list</option>}
-        {tasks.map((t, i) => (
-          <option key={t.id} value={i + 1}>
-            After “{t.title.length > 20 ? `${t.title.slice(0, 20)}…` : t.title}”
-          </option>
-        ))}
-        {tasks.length === 0 && <option value={0}>Only item</option>}
+        {top.length > 0 && (
+          <optgroup label="Now and up next">
+            {top.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup label="This week">
+          {week.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </optgroup>
       </select>
       <Button size="sm" className="h-7 px-2 text-xs" onClick={handleAdd} disabled={isPending || !title.trim()}>
         Add
       </Button>
-      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={reset} disabled={isPending}>
+      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={reset} disabled={isPending} aria-label="Cancel">
         <X className="h-3 w-3" />
       </Button>
     </div>

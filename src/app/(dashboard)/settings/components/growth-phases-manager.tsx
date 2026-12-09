@@ -29,11 +29,12 @@ import {
 } from "@/server/actions/growth-phases";
 import type { GrowthPhase } from "@/types";
 import { Plus, Check, Trash2, Pencil } from "lucide-react";
+import { GOAL_TIMEFRAMES, GOAL_TIMEFRAME_LABELS, isGoalTimeframe } from "@/lib/goals";
 
-const TIMEFRAME_OPTIONS = [
-  { value: "90_day", label: "90-Day Goal" },
-  { value: "180_day", label: "180-Day Goal" },
-];
+const TIMEFRAME_OPTIONS = GOAL_TIMEFRAMES.map((value) => ({
+  value,
+  label: value === "next_phase" ? GOAL_TIMEFRAME_LABELS[value] : `${GOAL_TIMEFRAME_LABELS[value]} Goal`,
+}));
 
 function PhaseDialog({
   phase,
@@ -80,7 +81,7 @@ function PhaseDialog({
             <div>
               <Label>Timeframe</Label>
               <Select value={timeframe} onValueChange={setTimeframe}>
-                <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-36" aria-label="Timeframe"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {TIMEFRAME_OPTIONS.map((t) => (
                     <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
@@ -90,8 +91,17 @@ function PhaseDialog({
             </div>
           </div>
           <div>
-            <Label htmlFor="phase-desc">What does success look like?</Label>
-            <p className="text-xs text-muted-foreground mb-1">Describe your goals for this phase. The AI uses this to judge which tasks have the highest leverage.</p>
+            {timeframe === "next_phase" ? (
+              <>
+                <Label htmlFor="phase-desc">How will you achieve it?</Label>
+                <p className="text-xs text-muted-foreground mb-1">The plan for getting there once the current phase is done. Shown on the Focus board under your 90-day goal.</p>
+              </>
+            ) : (
+              <>
+                <Label htmlFor="phase-desc">What does success look like?</Label>
+                <p className="text-xs text-muted-foreground mb-1">Describe your goals for this phase. The AI uses this to judge which tasks have the highest leverage.</p>
+              </>
+            )}
             <Textarea id="phase-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder='e.g. "Lock in 3 retainer clients at $5k+/month, build SOPs for delivery so I can delegate, launch lead magnet"' />
           </div>
           <div>
@@ -129,9 +139,10 @@ export function GrowthPhasesManager({ phases }: { phases: GrowthPhase[] }) {
           />
         </div>
         <p className="text-sm text-muted-foreground">
-          Set a <strong>90-day goal</strong> (primary focus) and a <strong>180-day goal</strong> (where you&apos;re heading).
+          Set a <strong>90-day goal</strong> (primary focus), a <strong>180-day goal</strong> (where you&apos;re heading)
+          and a <strong>next phase</strong> (what comes after this one, and how you&apos;ll get there).
           The AI prioritises tasks that drive your 90-day goal, with the 180-day goal as secondary context.
-          You can have one active goal per timeframe.
+          The next phase shows on the Focus board. You can have one active goal per timeframe.
         </p>
       </CardHeader>
       <CardContent>
@@ -150,7 +161,7 @@ export function GrowthPhasesManager({ phases }: { phases: GrowthPhase[] }) {
                   <div className="flex items-center gap-2">
                     <p className="font-medium">{phase.name}</p>
                     <Badge variant="secondary" className="text-xs">
-                      {phase.timeframe === "180_day" ? "180-Day" : "90-Day"}
+                      {isGoalTimeframe(phase.timeframe) ? GOAL_TIMEFRAME_LABELS[phase.timeframe] : "90-Day"}
                     </Badge>
                     {phase.isActive && (
                       <Badge variant="outline" className="border-primary/50 text-primary text-xs">Active</Badge>

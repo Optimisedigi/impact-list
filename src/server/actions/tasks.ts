@@ -135,9 +135,23 @@ export async function createFocusTask(input: {
   category: string;
   position: number;
   existingIds: number[];
+  /** On-screen top cards. When given, `position` counts across the whole board (top cards first). */
+  topIds?: number[];
 }) {
   const title = input.title.trim();
   if (!title) return null;
+
+  if (input.topIds) {
+    const [created] = await db
+      .insert(tasks)
+      .values({ title, category: input.category, status: "not_started", toComplete: "this_week", sortOrder: 0 })
+      .returning();
+    const visibleIds = [...input.topIds, ...input.existingIds];
+    const position = Number.isInteger(input.position) ? input.position : visibleIds.length;
+    await setFocusPosition(created.id, position, visibleIds, input.topIds.length);
+    revalidatePath("/tasks");
+    return created;
+  }
 
   // Full this-week ordering (includes tasks hidden from the visible queue,
   // e.g. top-priority cards) so renumbering can't collide with their sortOrder

@@ -467,7 +467,7 @@ function QueueItem({ task, isOverdue, dragListeners, dragAttributes, position, p
   );
 }
 
-export function WeekQueue({ tasks, overdueIds, overdueTasks, topTaskIds = [], unnumberedTasks = [] }: { tasks: Task[]; overdueIds?: Set<number>; overdueTasks?: Task[]; topTaskIds?: number[]; unnumberedTasks?: Task[] }) {
+export function WeekQueue({ tasks, overdueIds, overdueTasks, topTaskIds = [], topTasks = [], unnumberedTasks = [] }: { tasks: Task[]; overdueIds?: Set<number>; overdueTasks?: Task[]; topTaskIds?: number[]; topTasks?: Pick<Task, "id" | "title">[]; unnumberedTasks?: Task[] }) {
   const positionOffset = topTaskIds.length;
   const [items, setItems] = useState(tasks);
   const [, startTransition] = useTransition();
@@ -587,7 +587,7 @@ export function WeekQueue({ tasks, overdueIds, overdueTasks, topTaskIds = [], un
           </div>
         )}
         <div className="mt-2 md:mt-3">
-          <QuickAddTask tasks={items} />
+          <QuickAddTask tasks={items} topTasks={topTasks} />
         </div>
       </CardContent>
     </Card>

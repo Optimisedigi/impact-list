@@ -32,6 +32,11 @@ describe("describeChange", () => {
     ]);
   });
 
+  it("labels the next phase timeframe", () => {
+    const lines = describeChange("goal", { name: "A", timeframe: "180_day" }, { name: "A", timeframe: "next_phase" });
+    expect(lines).toEqual([{ label: "Timeframe", before: "180 days", after: "Next phase" }]);
+  });
+
   it("shows every filled field as new when there is no previous snapshot", () => {
     expect(describeChange("weekly_priorities", null, { weekStart: "2026-12-07", priorities: "Ship v2" })).toEqual([
       { label: "Priorities", before: null, after: "Ship v2" },

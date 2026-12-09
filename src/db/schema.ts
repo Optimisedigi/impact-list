@@ -40,7 +40,7 @@ export const growthPhases = sqliteTable("growth_phases", {
   description: text("description"),
   focusAreas: text("focus_areas"),
   timeframe: text("timeframe", {
-    enum: ["90_day", "180_day"],
+    enum: ["90_day", "180_day", "next_phase"],
   }).notNull().default("90_day"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(false),
   sortOrder: integer("sort_order").default(0),

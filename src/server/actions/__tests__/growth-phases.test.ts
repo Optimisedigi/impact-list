@@ -130,6 +130,26 @@ describe('growth-phases actions', () => {
     })
   })
 
+  describe('timeframe validation', () => {
+    it('keeps the next_phase timeframe on create', async () => {
+      await createPhase({ name: 'Scale to 6 clients', timeframe: 'next_phase' })
+
+      expect(mockValues).toHaveBeenCalledWith(expect.objectContaining({ timeframe: 'next_phase' }))
+    })
+
+    it('falls back to 90_day for an unknown timeframe on create', async () => {
+      await createPhase({ name: 'X', timeframe: 'someday' })
+
+      expect(mockValues).toHaveBeenCalledWith(expect.objectContaining({ timeframe: '90_day' }))
+    })
+
+    it('ignores an unknown timeframe on update', async () => {
+      await updatePhase(2, { name: 'Y', timeframe: 'someday' })
+
+      expect(updateCallLog[0].setArg).toEqual({ name: 'Y' })
+    })
+  })
+
   describe('updatePhase', () => {
     it('updates specific fields for a given phase id', async () => {
       await updatePhase(2, { name: 'Updated', description: 'New desc' })
