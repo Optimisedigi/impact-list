@@ -1,6 +1,7 @@
-import { db } from "@/db";
-import { categoryTargets } from "@/db/schema";
 import { getAllPhases } from "@/server/queries/growth-phases";
+import { getActiveBusinessPhase, getAllBusinessPhases } from "@/server/queries/business-phases";
+import { getCurrentTargets } from "@/server/actions/category-targets";
+import { BusinessPhaseCard } from "./components/business-phase-card";
 import { getAllClients } from "@/server/actions/clients";
 import { getAllRecurringTasks } from "@/server/actions/recurring-tasks";
 import { CategoryTargetsForm } from "./components/category-targets-form";
@@ -21,7 +22,17 @@ import { getResolvedColors } from "@/server/queries/calendar-color-labels";
 import { getKimiConnectionStatus } from "@/server/actions/ai-credentials";
 import { PageHeader } from "@/components/layout/page-header";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ phase?: string }>;
+}) {
+  const params = await searchParams;
+  const [businessPhases, activeBusinessPhase] = await Promise.all([getAllBusinessPhases(), getActiveBusinessPhase()]);
+  // ?phase=<id> picks which business phase the Goals and Targets cards edit; defaults to the active one.
+  const requestedId = Number(params.phase);
+  const selectedPhase = businessPhases.find((p) => p.id === requestedId) ?? activeBusinessPhase;
+
   const [
     targets,
     phases,
@@ -34,8 +45,8 @@ export default async function SettingsPage() {
     calendarColors,
     kimiStatus,
   ] = await Promise.all([
-    db.select().from(categoryTargets),
-    getAllPhases(),
+    selectedPhase ? getCurrentTargets(selectedPhase.id) : Promise.resolve([]),
+    selectedPhase ? getAllPhases(selectedPhase.id) : Promise.resolve([]),
     getAllClients(),
     getAllRecurringTasks(),
     getAllCategories(),
@@ -60,8 +71,24 @@ export default async function SettingsPage() {
       <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <AiAuthCard status={kimiStatus} />
         <BusinessContextForm initial={bizContext} />
-        <GrowthPhasesManager phases={phases} />
-        <CategoryTargetsForm targets={targets} categoryOptions={categoryOptions} />
+        <div className="lg:col-span-2">
+          <BusinessPhaseCard
+            phases={businessPhases}
+            selectedId={selectedPhase?.id ?? null}
+            activeId={activeBusinessPhase?.id ?? null}
+          />
+        </div>
+        {selectedPhase && (
+          <>
+            <GrowthPhasesManager key={`goals-${selectedPhase.id}`} phases={phases} businessPhase={selectedPhase} />
+            <CategoryTargetsForm
+              key={`targets-${selectedPhase.id}`}
+              targets={targets}
+              categoryOptions={categoryOptions}
+              businessPhase={selectedPhase}
+            />
+          </>
+        )}
         <RecurringTasksManager tasks={recurring} clientOptions={clientNames} categoryOptions={categoryOptions} />
         <CategoryManager categories={categoryLabels} />
         <ClientManager clients={clientNames} />
@@ -75,17 +102,18 @@ export default async function SettingsPage() {
       <div className="rounded-lg bg-gray-900 p-5 text-sm text-gray-100 dark:bg-gray-950 dark:border dark:border-gray-800">
         <p className="font-semibold text-white text-base mb-3">How AI Scoring Works</p>
         <p className="text-gray-300 mb-2">
-          When you press &quot;Score with AI&quot; on the Tasks page, the AI reads six things to prioritise your tasks:
+          When you press &quot;Score with AI&quot; on the Tasks page, the AI reads these things to prioritise your tasks:
         </p>
         <ol className="list-decimal list-inside space-y-1.5 text-gray-300">
           <li><strong className="text-white">Business Context</strong> &ndash; What your business does, the tools you use, team size, and revenue model. This tells the AI what &quot;high leverage&quot; means for <em>your</em> situation.</li>
-          <li><strong className="text-white">Active Growth Phase</strong> &ndash; Your 90-day goal (primary) and 180-day goal (secondary). The AI judges how much each task unlocks progress toward these.</li>
+          <li><strong className="text-white">Active Business Phase</strong> &ndash; The phase you&apos;re in now (e.g. &quot;Year 1: Foundations&quot;). Only its goals and time targets are used.</li>
+          <li><strong className="text-white">Active Goals</strong> &ndash; The active phase&apos;s 90-day goal (primary) and 180-day goal (secondary). The AI judges how much each task unlocks progress toward these.</li>
           <li><strong className="text-white">Weekly Priorities</strong> &ndash; What you wrote as this week&apos;s focus. Matching tasks get a priority boost.</li>
-          <li><strong className="text-white">Category Targets</strong> &ndash; Your ideal time split. The AI factors in whether you are over or under-investing in a category.</li>
+          <li><strong className="text-white">Category Targets</strong> &ndash; The active phase&apos;s ideal time split. The AI factors in whether you are over or under-investing in a category.</li>
           <li><strong className="text-white">Your Tasks</strong> &ndash; Title, category, status, client, deadline, and hours for every active task.</li>
         </ol>
         <p className="text-gray-300 mt-3">
-          Only <strong className="text-white">one growth phase is active</strong> at a time. When your priorities shift, edit the active phase or activate a different one.
+          Only <strong className="text-white">one business phase is active</strong> at a time, with one active goal per timeframe inside it. When your business moves on, start a new phase and make it active; old phases stay saved and can be switched back on.
         </p>
         <p className="font-semibold text-white mt-4 mb-1">Getting the best scores</p>
         <ol className="list-decimal list-inside space-y-1 text-gray-300 text-xs">

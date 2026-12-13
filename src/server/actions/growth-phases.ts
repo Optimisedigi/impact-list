@@ -2,18 +2,23 @@
 
 import { db } from "@/db";
 import { growthPhases } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { ensureBaseline, recordFocusHistory } from "./focus-history";
 import { goalSnapshot } from "@/lib/focus-history";
 import { isGoalTimeframe } from "@/lib/goals";
+import { getActiveBusinessPhase, getBusinessPhase } from "@/server/queries/business-phases";
 
 export async function createPhase(data: {
   name: string;
   description?: string;
   focusAreas?: string;
   timeframe?: string;
+  phaseId?: number;
 }) {
+  const businessPhase =
+    data.phaseId === undefined ? await getActiveBusinessPhase() : await getBusinessPhase(data.phaseId);
+  if (data.phaseId !== undefined && !businessPhase) throw new Error("Business phase not found");
   await ensureBaseline("goal");
   const result = await db
     .insert(growthPhases)
@@ -22,6 +27,7 @@ export async function createPhase(data: {
       description: data.description || null,
       focusAreas: data.focusAreas || null,
       timeframe: isGoalTimeframe(data.timeframe) ? data.timeframe : "90_day",
+      phaseId: businessPhase?.id ?? null,
     })
     .returning();
   if (result[0]) await recordFocusHistory("goal", String(result[0].id), "created", goalSnapshot(result[0]));
@@ -54,16 +60,20 @@ export async function setActivePhase(id: number) {
   if (!phase) return;
 
   await ensureBaseline("goal");
+  // One active goal per timeframe within a business phase; other phases keep theirs.
+  const sameSlot = and(
+    eq(growthPhases.timeframe, phase.timeframe),
+    phase.phaseId === null ? isNull(growthPhases.phaseId) : eq(growthPhases.phaseId, phase.phaseId)
+  );
   const previouslyActive = await db
     .select()
     .from(growthPhases)
-    .where(and(eq(growthPhases.timeframe, phase.timeframe), eq(growthPhases.isActive, true)));
+    .where(and(sameSlot, eq(growthPhases.isActive, true)));
 
-  // Deactivate only phases with the same timeframe (so you can have one active 90-day AND one active 180-day)
   await db
     .update(growthPhases)
     .set({ isActive: false })
-    .where(eq(growthPhases.timeframe, phase.timeframe));
+    .where(sameSlot);
 
   // Activate the selected one
   await db

@@ -1,9 +1,9 @@
 // Plain server module (not "use server"): only actions and pages call these, so the
 // raw insert is never exposed as a client-callable endpoint.
 import { db } from "@/db";
-import { businessContext, categoryTargets, focusHistory, growthPhases, weeklyPriorities } from "@/db/schema";
+import { businessContext, businessPhases, focusHistory, growthPhases, phaseCategoryTargets, weeklyPriorities } from "@/db/schema";
 import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
-import { FOCUS_KINDS, businessSnapshot, goalSnapshot, snapshotsEqual, targetsSnapshot, weeklySnapshot } from "@/lib/focus-history";
+import { FOCUS_KINDS, businessPhaseSnapshot, businessSnapshot, goalSnapshot, snapshotsEqual, targetsSnapshot, weeklySnapshot } from "@/lib/focus-history";
 import type { FocusAction, FocusKind, FocusSnapshot } from "@/lib/focus-history";
 
 export interface FocusHistoryEntry {
@@ -91,10 +91,21 @@ async function currentState(kind: FocusKind): Promise<{ entityKey: string; snaps
       return row ? [{ entityKey: "current", snapshot: businessSnapshot(row), changedAt: row.updatedAt || now }] : [];
     }
     case "category_targets": {
-      const rows = await db.select().from(categoryTargets);
-      if (rows.length === 0) return [];
-      const latest = rows.reduce((max, r) => (r.updatedAt > max ? r.updatedAt : max), "");
-      return [{ entityKey: "current", snapshot: targetsSnapshot(rows), changedAt: latest || now }];
+      const rows = await db.select().from(phaseCategoryTargets);
+      const byPhase = new Map<number, typeof rows>();
+      for (const r of rows) byPhase.set(r.phaseId, [...(byPhase.get(r.phaseId) ?? []), r]);
+      return [...byPhase].map(([phaseId, phaseRows]) => {
+        const latest = phaseRows.reduce((max, r) => (r.updatedAt > max ? r.updatedAt : max), "");
+        return { entityKey: String(phaseId), snapshot: targetsSnapshot(phaseRows), changedAt: latest || now };
+      });
+    }
+    case "business_phase": {
+      const rows = await db.select().from(businessPhases);
+      return rows.map((r) => ({
+        entityKey: String(r.id),
+        snapshot: businessPhaseSnapshot(r),
+        changedAt: r.startedAt || r.createdAt || now,
+      }));
     }
   }
 }

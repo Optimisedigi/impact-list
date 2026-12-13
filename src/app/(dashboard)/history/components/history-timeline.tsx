@@ -19,6 +19,7 @@ const FILTERS: { value: FocusKind | null; label: string }[] = [
   { value: "weekly_priorities", label: "Weekly" },
   { value: "business_context", label: "Business" },
   { value: "category_targets", label: "Targets" },
+  { value: "business_phase", label: "Phases" },
 ];
 
 const ACTION_LABELS: Record<FocusAction, string> = {
@@ -55,6 +56,11 @@ function entryTitle(entry: FocusHistoryEntry) {
       return String(entry.snapshot.name ?? "Goal");
     case "weekly_priorities":
       return `Week of ${formatWeek(entry.entityKey)}`;
+    case "business_phase":
+      return String(entry.snapshot.name ?? "Business phase");
+    case "category_targets":
+      // Older entries use "current"; newer ones are keyed by business phase id.
+      return /^\d+$/.test(entry.entityKey) ? `Category targets (phase ${entry.entityKey})` : FOCUS_KIND_LABELS[entry.kind];
     default:
       return FOCUS_KIND_LABELS[entry.kind];
   }

@@ -1,4 +1,4 @@
-export const FOCUS_KINDS = ["goal", "weekly_priorities", "business_context", "category_targets"] as const;
+export const FOCUS_KINDS = ["goal", "weekly_priorities", "business_context", "category_targets", "business_phase"] as const;
 export type FocusKind = (typeof FOCUS_KINDS)[number];
 
 export const FOCUS_ACTIONS = ["created", "updated", "activated", "deactivated", "deleted", "baseline"] as const;
@@ -17,6 +17,7 @@ export const FOCUS_KIND_LABELS: Record<FocusKind, string> = {
   weekly_priorities: "Weekly priorities",
   business_context: "Business context",
   category_targets: "Category targets",
+  business_phase: "Business phase",
 };
 
 const FIELD_LABELS: Record<Exclude<FocusKind, "category_targets">, Record<string, string>> = {
@@ -36,6 +37,11 @@ const FIELD_LABELS: Record<Exclude<FocusKind, "category_targets">, Record<string
     revenueModel: "Revenue model",
     startDate: "Start date",
   },
+  business_phase: {
+    name: "Phase",
+    description: "Description",
+    isActive: "Status",
+  },
 };
 
 type GoalRow = {
@@ -44,6 +50,7 @@ type GoalRow = {
   focusAreas: string | null;
   timeframe: string;
   isActive: boolean | null;
+  phaseId?: number | null;
 };
 
 export function goalSnapshot(row: GoalRow): FocusSnapshot {
@@ -52,6 +59,19 @@ export function goalSnapshot(row: GoalRow): FocusSnapshot {
     description: row.description ?? null,
     focusAreas: row.focusAreas ?? null,
     timeframe: row.timeframe,
+    isActive: Boolean(row.isActive),
+    phaseId: row.phaseId ?? null,
+  };
+}
+
+export function businessPhaseSnapshot(row: {
+  name: string;
+  description: string | null;
+  isActive: boolean | null;
+}): FocusSnapshot {
+  return {
+    name: row.name,
+    description: row.description ?? null,
     isActive: Boolean(row.isActive),
   };
 }
@@ -101,7 +121,7 @@ export function snapshotsEqual(a: FocusSnapshot | null | undefined, b: FocusSnap
 
 function formatField(kind: FocusKind, field: string, value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
-  if (kind === "goal" && field === "isActive") return value ? "Active" : "Inactive";
+  if ((kind === "goal" || kind === "business_phase") && field === "isActive") return value ? "Active" : "Inactive";
   if (kind === "goal" && field === "timeframe") {
     return value === "180_day" ? "180 days" : value === "90_day" ? "90 days" : value === "next_phase" ? "Next phase" : String(value);
   }

@@ -43,12 +43,20 @@ vi.mock('@/db', () => ({
 }))
 
 vi.mock('@/db/schema', () => ({
-  growthPhases: { id: 'growthPhases.id', isActive: 'growthPhases.isActive', timeframe: 'growthPhases.timeframe' },
+  growthPhases: { id: 'growthPhases.id', isActive: 'growthPhases.isActive', timeframe: 'growthPhases.timeframe', phaseId: 'growthPhases.phaseId' },
 }))
 
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((col, val) => ({ col, val })),
   and: vi.fn((...args) => ({ and: args })),
+  isNull: vi.fn((col) => ({ isNull: col })),
+}))
+
+const mockGetActiveBusinessPhase = vi.fn()
+const mockGetBusinessPhase = vi.fn()
+vi.mock('@/server/queries/business-phases', () => ({
+  getActiveBusinessPhase: () => mockGetActiveBusinessPhase(),
+  getBusinessPhase: (id: number) => mockGetBusinessPhase(id),
 }))
 
 vi.mock('next/cache', () => ({
@@ -70,6 +78,8 @@ describe('growth-phases actions', () => {
     vi.clearAllMocks()
     updateCallLog = []
     mockReturning.mockResolvedValue([{ id: 1, name: 'Phase 1' }])
+    mockGetActiveBusinessPhase.mockResolvedValue({ id: 1, name: 'Business 1', isActive: true })
+    mockGetBusinessPhase.mockImplementation(async (id: number) => (id === 2 ? { id: 2, name: 'Business 2', isActive: false } : null))
   })
 
   describe('createPhase', () => {
@@ -89,7 +99,19 @@ describe('growth-phases actions', () => {
         description: 'Description',
         focusAreas: 'Sales, Marketing',
         timeframe: '90_day',
+        phaseId: 1,
       })
+    })
+
+    it('adds the goal to the given business phase instead of the active one', async () => {
+      await createPhase({ name: 'Later goal', phaseId: 2 })
+
+      expect(mockValues).toHaveBeenCalledWith(expect.objectContaining({ phaseId: 2 }))
+    })
+
+    it('rejects an unknown business phase', async () => {
+      await expect(createPhase({ name: 'X', phaseId: 99 })).rejects.toThrow('Business phase not found')
+      expect(mockInsert).not.toHaveBeenCalled()
     })
 
     it('sets description and focusAreas to null, timeframe to 90_day when not provided', async () => {
@@ -100,6 +122,7 @@ describe('growth-phases actions', () => {
         description: null,
         focusAreas: null,
         timeframe: '90_day',
+        phaseId: 1,
       })
     })
 
@@ -119,13 +142,13 @@ describe('growth-phases actions', () => {
     })
 
     it('stores the baseline first, then records the new goal in focus history', async () => {
-      mockReturning.mockResolvedValueOnce([{ id: 7, name: 'Goal', description: null, focusAreas: null, timeframe: '90_day', isActive: false }])
+      mockReturning.mockResolvedValueOnce([{ id: 7, name: 'Goal', description: null, focusAreas: null, timeframe: '90_day', isActive: false, phaseId: 1 }])
 
       await createPhase({ name: 'Goal' })
 
       expect(ensureBaseline).toHaveBeenCalledWith('goal')
       expect(recordFocusHistory).toHaveBeenCalledWith('goal', '7', 'created', {
-        name: 'Goal', description: null, focusAreas: null, timeframe: '90_day', isActive: false,
+        name: 'Goal', description: null, focusAreas: null, timeframe: '90_day', isActive: false, phaseId: 1,
       })
     })
   })
@@ -182,7 +205,7 @@ describe('growth-phases actions', () => {
   describe('setActivePhase', () => {
     beforeEach(() => {
       // Mock the select query to return a phase with a timeframe
-      mockSelectWhere.mockResolvedValue([{ id: 4, name: 'Phase 4', timeframe: '90_day' }])
+      mockSelectWhere.mockResolvedValue([{ id: 4, name: 'Phase 4', timeframe: '90_day', phaseId: 1 }])
     })
 
     it('first selects the phase to determine its timeframe', async () => {
@@ -199,12 +222,16 @@ describe('growth-phases actions', () => {
       expect(updateCallLog).toHaveLength(2)
     })
 
-    it('first deactivates phases with the same timeframe', async () => {
+    it('first deactivates goals with the same timeframe in the same business phase', async () => {
       await setActivePhase(4)
 
       expect(updateCallLog[0].setArg).toEqual({ isActive: false })
-      // The first update filters by timeframe
-      expect(updateCallLog[0].whereArg).toEqual({ col: 'growthPhases.timeframe', val: '90_day' })
+      expect(updateCallLog[0].whereArg).toEqual({
+        and: [
+          { col: 'growthPhases.timeframe', val: '90_day' },
+          { col: 'growthPhases.phaseId', val: 1 },
+        ],
+      })
     })
 
     it('then activates the selected phase with isActive: true', async () => {

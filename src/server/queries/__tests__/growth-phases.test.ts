@@ -19,7 +19,13 @@ vi.mock('@/db/schema', () => ({
     isActive: 'growthPhases.isActive',
     timeframe: 'growthPhases.timeframe',
     sortOrder: 'growthPhases.sortOrder',
+    phaseId: 'growthPhases.phaseId',
   },
+}))
+
+const mockGetActiveBusinessPhase = vi.fn()
+vi.mock('../business-phases', () => ({
+  getActiveBusinessPhase: () => mockGetActiveBusinessPhase(),
 }))
 
 vi.mock('drizzle-orm', () => ({
@@ -40,6 +46,7 @@ describe('growth-phases queries', () => {
     mockOrderBy.mockReturnValue({ limit: mockLimit })
     mockWhere.mockReturnValue({ orderBy: mockOrderBy, limit: mockLimit })
     mockFrom.mockReturnValue({ where: mockWhere, orderBy: mockOrderBy })
+    mockGetActiveBusinessPhase.mockResolvedValue({ id: 3, name: 'Phase 3', isActive: true })
   })
 
   describe('getActivePhase', () => {
@@ -57,6 +64,12 @@ describe('growth-phases queries', () => {
       await getActivePhase()
 
       expect(mockLimit).toHaveBeenCalledWith(1)
+    })
+
+    it('only looks inside the active business phase', async () => {
+      await getActivePhase()
+
+      expect(eq).toHaveBeenCalledWith(growthPhases.phaseId, 3)
     })
 
     it('never picks the next phase as the current phase', async () => {
@@ -84,6 +97,23 @@ describe('growth-phases queries', () => {
   })
 
   describe('getActiveGoals', () => {
+    it('only reads goals from the active business phase', async () => {
+      mockOrderBy.mockResolvedValueOnce([])
+
+      await getActiveGoals()
+
+      expect(eq).toHaveBeenCalledWith(growthPhases.phaseId, 3)
+    })
+
+    it('returns no goals and skips the query when there is no business phase', async () => {
+      mockGetActiveBusinessPhase.mockResolvedValueOnce(null)
+
+      const result = await getActiveGoals()
+
+      expect(result).toEqual({ goal90: null, goal180: null, goalNext: null })
+      expect(mockSelect).not.toHaveBeenCalled()
+    })
+
     it('queries for active phases ordered by timeframe', async () => {
       mockOrderBy.mockResolvedValueOnce([])
 
@@ -151,6 +181,14 @@ describe('growth-phases queries', () => {
 
       expect(mockSelect).toHaveBeenCalled()
       expect(mockFrom).toHaveBeenCalledWith(growthPhases)
+    })
+
+    it('filters by business phase when one is given', async () => {
+      mockOrderBy.mockResolvedValueOnce([])
+
+      await getAllPhases(2)
+
+      expect(mockWhere).toHaveBeenCalledWith({ _op: 'eq', col: growthPhases.phaseId, val: 2 })
     })
 
     it('orders by timeframe asc then sortOrder asc', async () => {

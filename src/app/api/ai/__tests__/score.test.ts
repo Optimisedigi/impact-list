@@ -27,6 +27,7 @@ const mockGetActiveGoals = vi.fn()
 const mockGetCurrentTargets = vi.fn()
 const mockGetWeeklyPriorities = vi.fn()
 const mockGetBusinessContext = vi.fn()
+const mockGetActiveBusinessPhase = vi.fn()
 const mockGetKimiCredential = vi.fn()
 const mockUpsertKimiCredential = vi.fn()
 
@@ -36,6 +37,10 @@ vi.mock('@/server/queries/tasks', () => ({
 
 vi.mock('@/server/queries/growth-phases', () => ({
   getActiveGoals: () => mockGetActiveGoals(),
+}))
+
+vi.mock('@/server/queries/business-phases', () => ({
+  getActiveBusinessPhase: () => mockGetActiveBusinessPhase(),
 }))
 
 vi.mock('@/server/actions/category-targets', () => ({
@@ -132,6 +137,7 @@ describe('AI Score API Route - POST', () => {
     mockGetCurrentTargets.mockResolvedValue(sampleTargets)
     mockGetWeeklyPriorities.mockResolvedValue(null)
     mockGetBusinessContext.mockResolvedValue(null)
+    mockGetActiveBusinessPhase.mockResolvedValue({ id: 2, name: 'Phase 2: Growth', description: 'Hire and grow retainers' })
     mockGetKimiCredential.mockResolvedValue(null)
     setApiKey('sk-ant-valid-key-12345')
     process.env.AI_PROVIDER = 'anthropic'
@@ -231,6 +237,7 @@ describe('AI Score API Route - POST', () => {
       expect(body.model).toBe('claude-haiku-4-5-20251001')
       expect(body.max_tokens).toBe(4096)
       expect(body.messages[0].role).toBe('user')
+      expect(body.messages[0].content).toContain('## Current Business Phase\n**Phase 2: Growth**: Hire and grow retainers')
     })
 
     it('uses MiniMax when MINIMAX_API_KEY is set', async () => {

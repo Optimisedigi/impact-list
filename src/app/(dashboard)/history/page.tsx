@@ -27,7 +27,7 @@ export default async function HistoryPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title="Focus history"
-        description="Every change to your goals, weekly priorities, business context and targets. Newest first."
+        description="Every change to your business phases, goals, weekly priorities, business context and targets. Newest first."
       />
       <HistoryTimeline initial={initial} categoryLabels={categoryLabels} load={loadFocusHistory} />
     </div>

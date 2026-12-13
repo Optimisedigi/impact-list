@@ -1,5 +1,4 @@
-import { db } from "@/db";
-import { categoryTargets } from "@/db/schema";
+import { getCurrentTargets } from "@/server/actions/category-targets";
 import { getTimeAllocationByPeriod } from "@/server/queries/analytics";
 import { getActivePhase } from "@/server/queries/growth-phases";
 import { getBusinessContext } from "@/server/actions/business-context";
@@ -61,7 +60,7 @@ export default async function AnalyticsPage() {
     hoursMonthly,
     recentLogs,
   ] = await Promise.all([
-      db.select().from(categoryTargets),
+      getCurrentTargets(),
       getWeeklyAllocationTrend(undefined, startDate),
       getCompletionsByDay(365),
       getCategoryPercentageOverTime(undefined, startDate),

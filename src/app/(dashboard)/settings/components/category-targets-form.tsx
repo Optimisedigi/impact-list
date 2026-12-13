@@ -7,9 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { CategoryOption } from "@/lib/constants";
 import { upsertCategoryTargets } from "@/server/actions/category-targets";
-import type { CategoryTarget } from "@/types";
+import type { BusinessPhase, CategoryTarget } from "@/types";
 
-export function CategoryTargetsForm({ targets, categoryOptions }: { targets: CategoryTarget[]; categoryOptions: CategoryOption[] }) {
+export function CategoryTargetsForm({
+  targets,
+  categoryOptions,
+  businessPhase,
+}: {
+  targets: CategoryTarget[];
+  categoryOptions: CategoryOption[];
+  businessPhase: BusinessPhase;
+}) {
   const targetMap = Object.fromEntries(targets.map((t) => [t.category, t.targetPercentage]));
   const [values, setValues] = useState<Record<string, number>>(
     Object.fromEntries(
@@ -28,12 +36,17 @@ export function CategoryTargetsForm({ targets, categoryOptions }: { targets: Cat
     }
     setError(null);
     startTransition(async () => {
-      await upsertCategoryTargets(
-        Object.entries(values).map(([category, targetPercentage]) => ({
-          category,
-          targetPercentage,
-        }))
-      );
+      try {
+        await upsertCategoryTargets(
+          Object.entries(values).map(([category, targetPercentage]) => ({
+            category,
+            targetPercentage,
+          })),
+          businessPhase.id
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not save targets");
+      }
     });
   }
 
@@ -41,6 +54,10 @@ export function CategoryTargetsForm({ targets, categoryOptions }: { targets: Cat
     <Card>
       <CardHeader>
         <CardTitle>Category Time Targets</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Editing: <strong>{businessPhase.name}</strong>
+          {!businessPhase.isActive && " (inactive)"}
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
         {categoryOptions.map((cat) => (

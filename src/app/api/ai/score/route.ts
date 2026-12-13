@@ -4,6 +4,7 @@ import { tasks } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getAllTasks } from "@/server/queries/tasks";
 import { getActiveGoals } from "@/server/queries/growth-phases";
+import { getActiveBusinessPhase } from "@/server/queries/business-phases";
 import { getCurrentTargets } from "@/server/actions/category-targets";
 import { getWeeklyPriorities } from "@/server/actions/weekly-priorities";
 import { getBusinessContext } from "@/server/actions/business-context";
@@ -17,12 +18,13 @@ export async function POST() {
     );
   }
 
-  const [allTasks, { goal90, goal180 }, targets, weekPriorities, bizContext] = await Promise.all([
+  const [allTasks, { goal90, goal180 }, targets, weekPriorities, bizContext, businessPhase] = await Promise.all([
     getAllTasks(),
     getActiveGoals(),
     getCurrentTargets(),
     getWeeklyPriorities(),
     getBusinessContext(),
+    getActiveBusinessPhase(),
   ]);
 
   const activeTasks = allTasks.filter((t) => t.status !== "done");
@@ -46,6 +48,9 @@ ${bizContext!.revenueModel ? `**Revenue model:** ${bizContext!.revenueModel}` : 
 
 Use this context to understand the relative effort and strategic value of tasks. For example, tasks involving tools the business already uses are lower effort than adopting new tools. A solo operator automating repetitive work has different leverage than a 10-person team delegating it.
 ` : ""}
+## Current Business Phase
+${businessPhase ? `**${businessPhase.name}**${businessPhase.description ? `: ${businessPhase.description}` : ""}` : "No business phase set."}
+
 ## 90-Day Goal (PRIMARY - this is the main driver of prioritisation)
 ${goal90 ? `**${goal90.name}**: ${goal90.description}\nFocus areas: ${goal90.focusAreas}` : "No 90-day goal set."}
 

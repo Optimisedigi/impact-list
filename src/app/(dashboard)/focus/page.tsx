@@ -11,8 +11,7 @@ import { RecentWeeksHoursChart } from "@/app/(dashboard)/analytics/components/ho
 import { getActiveGoals } from "@/server/queries/growth-phases";
 import { generateRecurringTasks } from "@/server/actions/recurring-tasks";
 import { getScoredTaskSummaries } from "@/server/queries/tasks";
-import { db } from "@/db";
-import { categoryTargets } from "@/db/schema";
+import { getCurrentTargets } from "@/server/actions/category-targets";
 import { TopTasks } from "./components/top-tasks";
 import { TimeAllocationTracker } from "./components/time-allocation-tracker";
 import { WeekQueue } from "./components/week-queue";
@@ -38,7 +37,7 @@ export default async function FocusPage() {
       getTimeAllocationByPeriod("this_month"),
       getActiveGoals(),
       getScoredTaskSummaries(),
-      db.select().from(categoryTargets),
+      getCurrentTargets(),
       getDismissedFocusTasks(),
       getBusinessContext().then((ctx) => getWeeklyHoursHistory(ctx?.startDate || null, 12)),
       generateRecurringTasks({ skipRevalidate: true }),

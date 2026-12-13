@@ -22,6 +22,8 @@ async function resetDb({ withHistory = true } = {}) {
     DROP TABLE IF EXISTS weekly_priorities;
     DROP TABLE IF EXISTS business_context;
     DROP TABLE IF EXISTS category_targets;
+    DROP TABLE IF EXISTS phase_category_targets;
+    DROP TABLE IF EXISTS business_phases;
     CREATE TABLE growth_phases (id integer PRIMARY KEY AUTOINCREMENT, name text NOT NULL, description text, focus_areas text,
       timeframe text DEFAULT '90_day' NOT NULL, is_active integer DEFAULT false NOT NULL, sort_order integer DEFAULT 0, created_at text NOT NULL);
     CREATE TABLE weekly_priorities (id integer PRIMARY KEY AUTOINCREMENT, week_start text NOT NULL UNIQUE, priorities text NOT NULL,
@@ -30,6 +32,8 @@ async function resetDb({ withHistory = true } = {}) {
       team_size text, revenue_model text, start_date text, updated_at text NOT NULL);
     CREATE TABLE category_targets (id integer PRIMARY KEY AUTOINCREMENT, category text NOT NULL UNIQUE, target_percentage integer NOT NULL, updated_at text NOT NULL);
   `);
+  const { readFileSync: read } = await import("node:fs");
+  await client.executeMultiple(read("drizzle/0007_add_business_phases.sql", "utf8").replace(/--> statement-breakpoint/g, ""));
   if (withHistory) {
     const { readFileSync } = await import("node:fs");
     const sql = readFileSync("drizzle/0006_add_focus_history.sql", "utf8").replace(/--> statement-breakpoint/g, "");
@@ -92,14 +96,20 @@ describe("ensureBaseline", () => {
 
   it("stores goals and the whole target split", async () => {
     await client.execute(`INSERT INTO growth_phases (name, timeframe, is_active, created_at) VALUES ('Grow to 10 clients', '90_day', 1, '2026-01-01')`);
-    await client.execute(`INSERT INTO category_targets (category, target_percentage, updated_at) VALUES
-      ('client_growth', 60, '2026-02-01T00:00:00.000Z'), ('admin', 40, '2026-03-01T00:00:00.000Z')`);
+    await client.execute(`INSERT INTO phase_category_targets (phase_id, category, target_percentage, updated_at) VALUES
+      (1, 'client_growth', 60, '2026-02-01T00:00:00.000Z'), (1, 'admin', 40, '2026-03-01T00:00:00.000Z')`);
+    await client.execute(`INSERT INTO business_phases (name, is_active, sort_order, created_at) VALUES ('Phase 2', 0, 1, '2026-04-01')`);
+    await client.execute(`INSERT INTO phase_category_targets (phase_id, category, target_percentage, updated_at) VALUES
+      (2, 'admin', 100, '2026-04-02T00:00:00.000Z')`);
     await ensureBaseline("goal");
     await ensureBaseline("category_targets");
     const rows = await historyRows();
     expect(JSON.parse(String(rows[0].snapshot))).toMatchObject({ name: "Grow to 10 clients", isActive: true });
-    expect(rows[1].changed_at).toBe("2026-03-01T00:00:00.000Z");
-    expect(JSON.parse(String(rows[1].snapshot))).toEqual({ targets: { admin: 40, client_growth: 60 } });
+    // One target split per business phase, keyed by phase id.
+    expect(rows.slice(1).map((r) => [r.entity_key, r.changed_at, JSON.parse(String(r.snapshot))])).toEqual([
+      ["1", "2026-03-01T00:00:00.000Z", { targets: { admin: 40, client_growth: 60 } }],
+      ["2", "2026-04-02T00:00:00.000Z", { targets: { admin: 100 } }],
+    ]);
   });
 
   it("adds nothing when the kind already has history", async () => {
@@ -112,6 +122,7 @@ describe("ensureBaseline", () => {
 
 describe("getFocusHistory", () => {
   it("pages newest first, filters by kind and pairs each entry with its previous copy", async () => {
+    await client.execute(`UPDATE business_phases SET started_at = '2025-06-01T00:00:00.000Z'`);
     await client.execute(`INSERT INTO business_context (business_name, team_size, updated_at) VALUES ('Acme', '5', '2026-01-01T00:00:00.000Z')`);
     await recordFocusHistory("category_targets", "current", "created", { targets: { admin: 100 } });
     await ensureBaseline("business_context");
@@ -133,7 +144,11 @@ describe("getFocusHistory", () => {
       ["category_targets", "created"],
       ["business_context", "baseline"],
     ]);
-    expect(second.nextCursor).toBeNull();
+    const third = await getFocusHistory({ limit: 2, before: second.nextCursor! });
+    expect(third.entries.map((e) => [e.kind, e.action, e.changedAt])).toEqual([
+      ["business_phase", "baseline", "2025-06-01T00:00:00.000Z"],
+    ]);
+    expect(third.nextCursor).toBeNull();
 
     const onlyBusiness = await getFocusHistory({ kind: "business_context" });
     expect(onlyBusiness.entries).toHaveLength(2);

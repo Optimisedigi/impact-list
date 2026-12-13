@@ -1,4 +1,4 @@
-import type { tasks, growthPhases, timeEntries, dailyTimeLogs, categoryTargets, clients, recurringTasks, categories, weeklyPriorities, calendarEvents, calendarAccounts, calendarSubscriptions, calendarColorLabels, calendarProfiles } from "@/db/schema";
+import type { tasks, growthPhases, timeEntries, dailyTimeLogs, categoryTargets, clients, recurringTasks, categories, weeklyPriorities, calendarEvents, calendarAccounts, calendarSubscriptions, calendarColorLabels, calendarProfiles, businessPhases, phaseCategoryTargets } from "@/db/schema";
 import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
 
 export type Task = InferSelectModel<typeof tasks>;
@@ -11,6 +11,9 @@ export type DailyTimeLog = InferSelectModel<typeof dailyTimeLogs>;
 export type NewDailyTimeLog = InferInsertModel<typeof dailyTimeLogs>;
 export type CategoryTarget = InferSelectModel<typeof categoryTargets>;
 export type NewCategoryTarget = InferInsertModel<typeof categoryTargets>;
+export type BusinessPhase = InferSelectModel<typeof businessPhases>;
+export type NewBusinessPhase = InferInsertModel<typeof businessPhases>;
+export type PhaseCategoryTarget = InferSelectModel<typeof phaseCategoryTargets>;
 export type Client = InferSelectModel<typeof clients>;
 export type NewClient = InferInsertModel<typeof clients>;
 export type RecurringTask = InferSelectModel<typeof recurringTasks>;

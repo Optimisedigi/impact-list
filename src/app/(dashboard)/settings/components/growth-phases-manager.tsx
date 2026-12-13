@@ -27,7 +27,7 @@ import {
   setActivePhase,
   deletePhase,
 } from "@/server/actions/growth-phases";
-import type { GrowthPhase } from "@/types";
+import type { BusinessPhase, GrowthPhase } from "@/types";
 import { Plus, Check, Trash2, Pencil } from "lucide-react";
 import { GOAL_TIMEFRAMES, GOAL_TIMEFRAME_LABELS, isGoalTimeframe } from "@/lib/goals";
 
@@ -38,10 +38,12 @@ const TIMEFRAME_OPTIONS = GOAL_TIMEFRAMES.map((value) => ({
 
 function PhaseDialog({
   phase,
+  businessPhaseId,
   trigger,
   onClose,
 }: {
   phase?: GrowthPhase;
+  businessPhaseId: number;
   trigger: React.ReactNode;
   onClose?: () => void;
 }) {
@@ -58,7 +60,7 @@ function PhaseDialog({
       if (phase) {
         await updatePhase(phase.id, { name, description, focusAreas, timeframe });
       } else {
-        await createPhase({ name, description, focusAreas, timeframe });
+        await createPhase({ name, description, focusAreas, timeframe, phaseId: businessPhaseId });
       }
       setOpen(false);
       onClose?.();
@@ -121,7 +123,7 @@ function PhaseDialog({
   );
 }
 
-export function GrowthPhasesManager({ phases }: { phases: GrowthPhase[] }) {
+export function GrowthPhasesManager({ phases, businessPhase }: { phases: GrowthPhase[]; businessPhase: BusinessPhase }) {
   const [isPending, startTransition] = useTransition();
 
   return (
@@ -130,6 +132,7 @@ export function GrowthPhasesManager({ phases }: { phases: GrowthPhase[] }) {
         <div className="flex items-center justify-between">
           <CardTitle>Goals</CardTitle>
           <PhaseDialog
+            businessPhaseId={businessPhase.id}
             trigger={
               <Button size="sm">
                 <Plus className="mr-1 h-4 w-4" />
@@ -138,11 +141,15 @@ export function GrowthPhasesManager({ phases }: { phases: GrowthPhase[] }) {
             }
           />
         </div>
+        <p className="text-xs text-muted-foreground">
+          Editing: <strong>{businessPhase.name}</strong>
+          {!businessPhase.isActive && " (inactive)"}
+        </p>
         <p className="text-sm text-muted-foreground">
           Set a <strong>90-day goal</strong> (primary focus), a <strong>180-day goal</strong> (where you&apos;re heading)
           and a <strong>next phase</strong> (what comes after this one, and how you&apos;ll get there).
           The AI prioritises tasks that drive your 90-day goal, with the 180-day goal as secondary context.
-          The next phase shows on the Focus board. You can have one active goal per timeframe.
+          The next phase shows on the Focus board. You can have one active goal per timeframe in each business phase.
         </p>
       </CardHeader>
       <CardContent>
@@ -189,6 +196,7 @@ export function GrowthPhasesManager({ phases }: { phases: GrowthPhase[] }) {
                   )}
                   <PhaseDialog
                     phase={phase}
+                    businessPhaseId={businessPhase.id}
                     trigger={
                       <Button variant="ghost" size="icon" className="h-7 w-7">
                         <Pencil className="h-4 w-4" />

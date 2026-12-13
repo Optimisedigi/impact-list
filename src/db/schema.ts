@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const tasks = sqliteTable("tasks", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -44,10 +44,42 @@ export const growthPhases = sqliteTable("growth_phases", {
   }).notNull().default("90_day"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(false),
   sortOrder: integer("sort_order").default(0),
+  // The business phase this goal belongs to; only the active business phase's goals steer the AI.
+  phaseId: integer("phase_id").references(() => businessPhases.id),
   createdAt: text("created_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
 });
+
+// A switchable set of goals and category time targets (e.g. "Year 1: Foundations").
+// Exactly one is active at a time.
+export const businessPhases = sqliteTable("business_phases", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(false),
+  sortOrder: integer("sort_order").notNull().default(0),
+  startedAt: text("started_at"),
+  createdAt: text("created_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+export const phaseCategoryTargets = sqliteTable(
+  "phase_category_targets",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    phaseId: integer("phase_id")
+      .notNull()
+      .references(() => businessPhases.id),
+    category: text("category").notNull(),
+    targetPercentage: integer("target_percentage").notNull(),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [uniqueIndex("phase_category_targets_phase_category_idx").on(t.phaseId, t.category)]
+);
 
 export const timeEntries = sqliteTable("time_entries", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -272,6 +304,7 @@ export const dailyTimeLogs = sqliteTable("daily_time_logs", {
     .$defaultFn(() => new Date().toISOString()),
 });
 
+// Superseded by phase_category_targets; kept untouched as a backup of the pre-phase targets.
 export const categoryTargets = sqliteTable("category_targets", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   category: text("category")
@@ -325,7 +358,7 @@ export const focusHistory = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     kind: text("kind", {
-      enum: ["goal", "weekly_priorities", "business_context", "category_targets"],
+      enum: ["goal", "weekly_priorities", "business_context", "category_targets", "business_phase"],
     }).notNull(),
     entityKey: text("entity_key").notNull(),
     action: text("action", {
